@@ -221,7 +221,7 @@ local function place(class, workspace)
 end
 
 -- Main monitor
-place("org.omarchy.herdr", 1) -- the herdr terminal started below
+place("org.omarchy.herdr", 1) -- the herdr terminal, opened by hand
 place("code|com\\.microsoft\\.VSCode", 2) -- VS Code sets com.microsoft.VSCode on Wayland; older builds "code"
 place("dev.zed.Zed", 2)
 -- Devbox HUB web app (SUPER+SHIFT+H). Chrome names --app windows chrome-<host>__-<profile>
@@ -293,11 +293,10 @@ o.window("^(cliamp)$", {
 hl.unbind("SUPER + SHIFT + ALT + M")
 o.bind("SUPER + CTRL + M", "Music", "/home/daniel/repos/daniel/omarchy-overrides/bin/omarchy-music")
 
--- Always running: chat lands hidden on its special workspace, herdr on 1.
+-- Always running: chat lands hidden on its special workspace.
 o.launch_on_start("slack --enable-features=UseOzonePlatform --ozone-platform=wayland")
 o.launch_on_start("teams-for-linux")
 o.launch_on_start("teams-for-linux --class=teams-personal --user-data-dir=/home/daniel/.config/teams-personal")
-o.exec_on_start("omarchy-launch-tui herdr")
 
 -- A focused cloud PC asks for keyboard-shortcut inhibition, so without dont_inhibit these
 -- keys go to Windows instead (SUPER+F1 opened the remote browser's help). Only these

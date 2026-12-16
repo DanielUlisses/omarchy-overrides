@@ -166,13 +166,14 @@ o.bind("SUPER + SHIFT + BACKSLASH", "1Password", "uwsm app -- 1password")
 -- Web apps focus their open window instead of opening a second one. Chrome names an --app
 -- window chrome-<host>__<path>-<profile>; omarchy-launch-or-focus matches the pattern between
 -- \b's, and "_" is a word character, so the pattern stops before the TLD ("chrome-youtube").
--- It evals the launch command, hence the inner quotes (the URLs have "?", profiles spaces).
+-- The launcher passes its arguments through as they are (it used to eval them), so quote
+-- once for the shell only: extra quotes end up in the URL and Chrome opens a new tab.
 local function webapp(key, name, url, profile)
 	local pattern = "chrome-" .. url:match("^https?://([^/]+)"):match("^(.*)%.[^.]+$")
 	o.bind(
 		key,
 		name,
-		string.format([[omarchy-launch-or-focus-webapp "%s" "'%s'" "--profile-directory='%s'"]], pattern, url, profile)
+		string.format([[omarchy-launch-or-focus-webapp "%s" "%s" "--profile-directory=%s"]], pattern, url, profile)
 	)
 end
 
@@ -225,7 +226,7 @@ end
 place("org.omarchy.herdr", 1) -- the herdr terminal, opened by hand
 place("code|com\\.microsoft\\.VSCode", 2) -- VS Code sets com.microsoft.VSCode on Wayland; older builds "code"
 place("dev.zed.Zed", 2)
--- Devbox HUB web app (SUPER+SHIFT+H). Chrome names --app windows chrome-<host>__-<profile>
+-- Devbox HUB web app (SUPER+H). Chrome names --app windows chrome-<host>__-<profile>
 -- itself; --class is ignored when the launch is handed to an already-running Chrome.
 place("chrome-tk-hub\\.tailecb529\\.ts\\.net__.*", 3)
 

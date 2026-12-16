@@ -21,6 +21,7 @@ hl.env("__GLX_VENDOR_LIBRARY_NAME", "mesa")
 -- monitor *description*; the roles are what matter:
 --   main (landscape, middle)  1 herdr   2 VS Code + Zed   3-4 free, for sharing in a call
 --   left (portrait)           5 Zen     6 Lanvera VM      7 BSS VM      8 F5 (Pythian) VM
+--                             11 Lanvera.tech VM (no SUPER+<n> key; SUPER+F4)
 --   laptop (right)            9 meetings (Chrome, Meet, Zoom)   10 free
 -- Chat apps (Slack, both Teams) own no workspace: each sits on its own special workspace
 -- and is only toggled in to reply. See bin/omarchy-context.
@@ -235,6 +236,7 @@ place("zen", 5)
 place("cloudpc-lanvera", 6)
 place("cloudpc-bss", 7)
 place("cloudpc-f5", 8)
+place("cloudpc-lanvera-tech", 11) -- second Lanvera tenant (lanvera.tech)
 
 -- Laptop: meetings. Chrome is the system default browser, so meeting links (Zoom, Meet)
 -- from chat or calendar open here. Plain Chrome windows are all `google-chrome` now that
@@ -305,6 +307,7 @@ local escape = { dont_inhibit = true }
 o.bind("SUPER + F1", "Lanvera Cloud PC", context .. " vm lanvera", escape)
 o.bind("SUPER + F2", "BSS Cloud PC", context .. " vm bss", escape)
 o.bind("SUPER + F3", "F5 (Pythian) Cloud PC", context .. " vm f5", escape)
+o.bind("SUPER + F4", "Lanvera.tech Cloud PC", context .. " vm lanvera-tech", escape)
 o.bind("SUPER + SHIFT + F1", "Cycle left monitor", context .. " cycle", escape)
 -- Chat on SUPER+ALT + the home row: S Slack (Pythian), A Lanvera Teams, D BSS Teams.
 -- SUPER+ALT+S was Omarchy's "Move window to scratchpad"; SUPER+S (toggle scratchpad) stays.

@@ -39,5 +39,6 @@ hl.workspace_rule({ workspace = "5", monitor = "desc:Samsung Electric Company LF
 hl.workspace_rule({ workspace = "6", monitor = "desc:Samsung Electric Company LF24T35 HX5T101012" })
 hl.workspace_rule({ workspace = "7", monitor = "desc:Samsung Electric Company LF24T35 HX5T101012" })
 hl.workspace_rule({ workspace = "8", monitor = "desc:Samsung Electric Company LF24T35 HX5T101012" })
+hl.workspace_rule({ workspace = "11", monitor = "desc:Samsung Electric Company LF24T35 HX5T101012" })
 hl.workspace_rule({ workspace = "9", monitor = "desc:AU Optronics 0x1EAC", default = true, persistent = true })
 hl.workspace_rule({ workspace = "10", monitor = "desc:AU Optronics 0x1EAC" })

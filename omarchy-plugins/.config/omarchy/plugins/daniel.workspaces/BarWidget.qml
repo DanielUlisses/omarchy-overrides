@@ -42,13 +42,13 @@ BarWidget {
     var ids = []
     for (var r = 0; r < root.rules.length; r++) {
       var rule = root.rules[r]
-      if (rule.id > 0 && rule.id <= 10 && root.ruleMatchesMonitor(rule.monitor) && ids.indexOf(rule.id) === -1) ids.push(rule.id)
+      if (rule.id > 0 && rule.id <= 11 && root.ruleMatchesMonitor(rule.monitor) && ids.indexOf(rule.id) === -1) ids.push(rule.id)
     }
 
     var values = Hyprland.workspaces.values
     for (var i = 0; i < values.length; i++) {
       var ws = values[i]
-      if (ws.id > 0 && ws.id <= 10 && ws.monitor && ws.monitor.name === root.monitorName && ids.indexOf(ws.id) === -1) ids.push(ws.id)
+      if (ws.id > 0 && ws.id <= 11 && ws.monitor && ws.monitor.name === root.monitorName && ids.indexOf(ws.id) === -1) ids.push(ws.id)
     }
 
     ids.sort(function(left, right) { return left - right })

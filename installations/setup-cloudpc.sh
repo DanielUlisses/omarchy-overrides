@@ -20,14 +20,18 @@ done <<'EOF'
 lanvera	6
 bss	7
 f5	8
+lanvera-tech	11
 EOF
 
 # Lanvera's host answers 0x52E unless the domain is empty -- see bin/omarchy-cloudpc.
-# BSS and F5 must NOT get this.
-[ -f "$AVD/lanvera.args" ] || echo "/d:" >"$AVD/lanvera.args"
+# lanvera-tech is the second Lanvera tenant (lanvera.tech), assumed to be set up the same
+# way. BSS and F5 must NOT get this.
+for client in lanvera lanvera-tech; do
+  [ -f "$AVD/$client.args" ] || echo "/d:" >"$AVD/$client.args"
+done
 
 missing=0
-for client in f5 lanvera bss; do
+for client in f5 lanvera lanvera-tech bss; do
   if [ ! -f "$AVD/$client.rdp" ]; then
     echo "NOTE: missing $AVD/$client.rdp -- download it from the Windows App web client." >&2
     missing=1
@@ -36,9 +40,11 @@ done
 
 # Lanvera's Windows password lives in GNOME Keyring, not on disk -- see "Windows password"
 # in bin/omarchy-cloudpc. Without it the launcher still works and just prompts.
-if ! secret-tool lookup service omarchy-cloudpc client lanvera >/dev/null 2>&1; then
-  echo "NOTE: no lanvera password in the keyring, so it will prompt. To store it:" >&2
-  echo '  secret-tool store --label="Cloud PC lanvera" service omarchy-cloudpc client lanvera' >&2
-fi
+for client in lanvera lanvera-tech; do
+  if ! secret-tool lookup service omarchy-cloudpc client "$client" >/dev/null 2>&1; then
+    echo "NOTE: no $client password in the keyring, so it will prompt. To store it:" >&2
+    echo "  secret-tool store --label=\"Cloud PC $client\" service omarchy-cloudpc client $client" >&2
+  fi
+done
 [ "$missing" = 0 ] && echo "Cloud PC files in place."
 exit 0

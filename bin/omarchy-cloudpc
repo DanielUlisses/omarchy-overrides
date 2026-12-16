@@ -28,6 +28,7 @@
 #   lanvera  neither property, needs an EMPTY domain (/d: in lanvera.args) plus
 #            username:s: in its .rdp; FreeRDP otherwise defaults the domain to AzureAD
 #            and the host answers 0x52E
+#   lanvera-tech  the second Lanvera tenant (lanvera.tech); set up like lanvera
 # Adding enablerdsaadauth to a pool that omits it does NOT help -- on Lanvera it made the
 # ARM connections response come back unparseable, which looks like a FreeRDP bug and is
 # not. Equally, do not add username:s:/domain:s: to bss or f5: they ride into the

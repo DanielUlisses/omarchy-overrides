@@ -1,8 +1,8 @@
 #!/bin/bash
 # Desk switcher for Omarchy Quattro (Hyprland 0.56+).
 #
-#   omarchy-context vm <lanvera|bss|f5>        focus that cloud PC's workspace, connecting it first if needed
-#   omarchy-context cycle                      next occupied workspace on the left monitor (5..8)
+#   omarchy-context vm <lanvera|lanvera-tech|bss|f5> focus that cloud PC's workspace, connecting it first if needed
+#   omarchy-context cycle                      next occupied workspace on the left monitor (5..8, 11)
 #   omarchy-context chat <slack|teams|teams-bss> show/hide that chat app, omamail-style
 #   omarchy-context zen                        focus Zen, or start it
 #   omarchy-context meeting                    toggle do-not-disturb; leaving it replays what came in
@@ -13,6 +13,7 @@
 #
 #   main (landscape)   1 herdr   2 VS Code + Zed   3-4 free (screens to share in a call)
 #   left (portrait)    5 Zen     6 Lanvera VM      7 BSS VM      8 F5 (Pythian) VM
+#                      11 Lanvera.tech VM (second Lanvera tenant; SUPER+F4 only)
 #   laptop             9 meetings (Chrome, Meet/Zoom)   10 free
 #
 # Chat apps never own a workspace: each one lives on its own special workspace and is
@@ -30,6 +31,7 @@ vm_ws() {
   lanvera) echo 6 ;;
   bss) echo 7 ;;
   f5) echo 8 ;;
+  lanvera-tech) echo 11 ;;
   *) return 1 ;;
   esac
 }
@@ -62,11 +64,11 @@ vm() {
   go "$ws"
 }
 
-# Next occupied workspace among the left monitor's 5..8 (Zen, then whichever VMs are up),
+# Next occupied workspace among the left monitor's 5..8 and 11 (Zen, then whichever VMs are up),
 # wrapping. Landing from another monitor starts at the first one.
 cycle_left() {
   local ws
-  ws=$(hyprctl workspaces -j | jq -r '[.[]|select(.id>=5 and .id<=8 and .windows>0)|.id]|sort|.[]' |
+  ws=$(hyprctl workspaces -j | jq -r '[.[]|select(((.id>=5 and .id<=8) or .id==11) and .windows>0)|.id]|sort|.[]' |
     awk -v cur="$(hyprctl activeworkspace -j | jq -r .id)" '
       { ws[NR] = $0; if ($0 == cur) at = NR }
       END { if (NR) print (at == 0 || at == NR) ? ws[1] : ws[at + 1] }
@@ -130,6 +132,7 @@ notes)
   ;;
 --dry-run)
   [ "$(vm_ws lanvera)$(vm_ws bss)$(vm_ws f5)" = 678 ] || { echo "FAIL: cloud PCs should sit on 6/7/8"; exit 1; }
+  [ "$(vm_ws lanvera-tech)" = 11 ] || { echo "FAIL: lanvera-tech should sit on 11"; exit 1; }
   vm_ws pythian >/dev/null && { echo "FAIL: Pythian's cloud PC is f5"; exit 1; }
   for a in slack teams teams-bss; do
     chat_app $a | awk -F'\t' 'NF!=3 { exit 1 }' || { echo "FAIL: chat app $a is malformed"; exit 1; }

@@ -25,7 +25,13 @@
 	helper = store
 [credential "https://github.com"]
 	helper = 
-	helper = !/home/daniel/.local/share/mise/installs/gh/2.102.0/gh_2.102.0_linux_amd64/bin/gh auth git-credential
+	helper = !/usr/bin/gh auth git-credential
 [credential "https://gist.github.com"]
 	helper = 
-	helper = !/home/daniel/.local/share/mise/installs/gh/2.102.0/gh_2.102.0_linux_amd64/bin/gh auth git-credential
+	helper = !/usr/bin/gh auth git-credential
+[credential "https://lanvera.ghe.com"]
+	helper = 
+	helper = !/usr/bin/gh auth git-credential
+[credential "https://gist.lanvera.ghe.com"]
+	helper = 
+	helper = !/usr/bin/gh auth git-credential

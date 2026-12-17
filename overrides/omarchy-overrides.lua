@@ -449,6 +449,11 @@ end
 -- screenshot key, which works on both machines.
 o.bind("CTRL + ALT + Q", "Lock system", "omarchy-system-lock")
 
+-- Print copies the screenshot to the clipboard without saving a file. Omarchy's default does
+-- both; SUPER+CTRL+ALT+C still does, for when a file is wanted.
+hl.unbind("PRINT")
+o.bind("PRINT", "Screenshot to clipboard", "omarchy-capture-screenshot smart copy")
+
 -- ctrl+LEFT/RIGHT walk the workspaces of the focused monitor, like macOS Spaces. Word
 -- jumps in apps and shells lose these keys; Ctrl+Shift+arrows (select by word) and herdr's
 -- Ctrl+Alt+arrows are different chords and keep working.

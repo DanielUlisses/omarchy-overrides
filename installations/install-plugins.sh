@@ -124,6 +124,11 @@ for id in "${DISABLE[@]}"; do
   omarchy plugin disable "$id"
 done
 
+# The lock blanks the screen 5s after the last key by default. The Samsungs on the dock
+# take about that long to show a picture after waking, so on resume they went dark again
+# before the lock ever appeared on them. Saved as blankMs on the plugin's shell.json entry.
+omarchy-shell lock setBlankDelay 30000 >/dev/null
+
 # Built-in workspaces widget lives next to the menu, not in the center.
 omarchy bar move omarchy.workspaces --section left --after omarchy.menu
 

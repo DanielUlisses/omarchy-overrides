@@ -5,7 +5,8 @@
 #
 # Needs a running Omarchy session: add/enable talk to omarchy-shell over IPC.
 # Plugin settings (calendar ICS URLs, HASS tokens, ...) live in
-# ~/.config/omarchy/shell.json and are NOT restored -- they hold secrets.
+# ~/.config/omarchy/shell.json and are NOT restored -- they hold secrets. The one
+# exception is the lock's blank delay, set near the end.
 
 set -euo pipefail
 
@@ -127,7 +128,9 @@ done
 # The lock blanks the screen 5s after the last key by default. The Samsungs on the dock
 # take about that long to show a picture after waking, so on resume they went dark again
 # before the lock ever appeared on them. Saved as blankMs on the plugin's shell.json entry.
-omarchy-shell lock setBlankDelay 30000 >/dev/null
+# On a fresh install the lock may not have loaded yet; warn instead of stopping the install.
+omarchy-shell lock setBlankDelay 30000 >/dev/null ||
+  echo "WARNING: could not set the lock blank delay; run: omarchy-shell lock setBlankDelay 30000" >&2
 
 # Built-in workspaces widget lives next to the menu, not in the center.
 omarchy bar move omarchy.workspaces --section left --after omarchy.menu

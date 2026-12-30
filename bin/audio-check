@@ -1,0 +1,23 @@
+#!/bin/bash
+# The microphone and the speaker in use, for a small local model or a person in a call:
+# which ones, muted or not, how loud, and which apps use them. Records nothing.
+set -uo pipefail
+[[ ${1-} != -* ]] || { sed -n '2,3s/^# *//p' "$0"; exit 0; }
+info=$(timeout 3 pactl -f json info 2>/dev/null) || { echo "VERDICT: the sound service does not answer. Restart it: omarchy restart audio"; exit 0; }
+in=$(jq -r .default_source_name <<<"$info") out=$(jq -r .default_sink_name <<<"$info")
+sources=$(pactl -f json list sources 2>/dev/null) sinks=$(pactl -f json list sinks 2>/dev/null)
+taking=$(pactl -f json list source-outputs 2>/dev/null) playing=$(pactl -f json list sink-inputs 2>/dev/null)
+level='(.volume | to_entries[0].value.value_percent)'
+read -r mute vol name < <(jq -r --arg n "$in" ".[] | select(.name == \$n) | \"\(.mute) \($level) \(.description)\"" <<<"$sources")
+apps() { jq -r --argjson dev "$2" --arg word "$3" '.[] | (.source // .sink) as $id | "  \(.properties["application.name"] // .properties["node.name"] // "an app") \($word) \(first($dev[] | select(.index == $id) | .description) // "an unknown device")\(if .mute then ", MUTED for this app" else "" end)"' <<<"$1" | sort | uniq -c | sed 's/^ *1 /  /'; }
+
+if [[ -z ${name-} || $in == *.monitor ]]; then echo "VERDICT: no microphone is selected. Plug it in, or pick one of those below."
+elif [[ $mute == true ]]; then echo "VERDICT: the microphone ($name) is MUTED on this laptop. Unmute: pactl set-source-mute @DEFAULT_SOURCE@ 0"
+elif ((${vol%\%} < 20)); then echo "VERDICT: the microphone ($name) is almost silent, at $vol. Raise it: pactl set-source-volume @DEFAULT_SOURCE@ 90%"
+elif [[ $(jq '[.[] | select(.mute)] | length' <<<"$taking") -gt 0 ]]; then echo "VERDICT: the microphone ($name) is on, but MUTED for one app, see below. Unmute it in that app or in the volume mixer."
+elif [[ $(jq length <<<"$taking") == 0 ]]; then echo "VERDICT: the microphone ($name) is on, at $vol, and no app is using it. In the call app, check its mute button and which microphone its settings name."
+else echo "VERDICT: the microphone ($name) is on, at $vol, and an app is using a microphone: compare the names below. The same one: check the mute button in the app and on the microphone itself."; fi
+echo "## Apps using a microphone now"; a=$(apps "$taking" "$sources" listens\ to); echo "${a:-  none}"
+echo "## Microphones"; jq -r --arg n "$in" ".[] | select(.name | endswith(\".monitor\") | not) | \"  \(if .name == \$n then \"IN USE \" else \"\" end)\(.description), \($level)\(if .mute then \", MUTED\" else \"\" end)   to use it: pactl set-default-source \(.name)\"" <<<"$sources"
+echo "## Speaker"; jq -r --arg n "$out" ".[] | select(.name == \$n) | \"  \(.description), \($level)\(if .mute then \", MUTED: pactl set-sink-mute @DEFAULT_SINK@ 0\" else \"\" end)   switch: omarchy audio output switch\"" <<<"$sinks"
+a=$(apps "$playing" "$sinks" plays\ on); echo "${a:-  nothing plays}"

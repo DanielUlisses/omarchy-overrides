@@ -10,11 +10,11 @@ Environment=OLLAMA_MODELS=%h/.local/share/ollama/models
 Environment=OLLAMA_CONTEXT_LENGTH=16384
 # Half the memory for the context, so more of the model fits on the GPU.
 Environment=OLLAMA_KV_CACHE_TYPE=q8_0
-# GPU memory llama.cpp leaves free (MiB, default 1024). The screen runs on the Intel GPU.
-Environment=LLAMA_ARG_FIT_TARGET=384
 Environment=OLLAMA_KEEP_ALIVE=5m
 Environment=OLLAMA_MAX_LOADED_MODELS=1
 Environment=OLLAMA_FLASH_ATTENTION=1
+# llama.cpp keeps old conversations in RAM for reuse, 8 GB by default.
+Environment=LLAMA_ARG_CACHE_RAM=1024
 Restart=on-failure
 RestartSec=3
 

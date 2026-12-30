@@ -8,8 +8,15 @@
       "apiKey": "ollama",
       "compat": { "supportsDeveloperRole": false, "supportsReasoningEffort": false },
       "models": [
-        { "id": "qwen3:4b-instruct", "name": "Qwen3 4B", "contextWindow": 16384, "maxTokens": 4096 },
-        { "id": "mimo-v2.6:9b", "name": "MiMo 9B", "contextWindow": 16384, "maxTokens": 4096 }
+        {
+          "id": "qwen3.5-text:4b",
+          "name": "Qwen3.5 4B",
+          "contextWindow": 16384,
+          "maxTokens": 4096,
+          "reasoning": true,
+          "thinkingLevelMap": { "off": "none", "minimal": null, "low": null, "high": null },
+          "compat": { "supportsReasoningEffort": true }
+        }
       ]
     }
   }

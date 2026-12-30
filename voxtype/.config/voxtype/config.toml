@@ -119,5 +119,5 @@ backend = "simple"
 [meeting.summary]
 backend = "local"
 ollama_url = "http://localhost:11434"
-ollama_model = "qwen3:4b-instruct"
+ollama_model = "qwen3.5-summary:4b"
 timeout_secs = 180

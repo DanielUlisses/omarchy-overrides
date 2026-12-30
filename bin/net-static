@@ -1,23 +1,50 @@
 #!/bin/bash
-# A static IP on a network card until the next reboot, to reach a network that
-# has no DHCP. Nothing is saved: --undo or a reboot goes back to NetworkManager.
+# A static IP on the network cable until the next reboot, to reach a router or device
+# without DHCP. Nothing is saved: --undo or a reboot goes back to NetworkManager.
 #
-#   net-static <card> <address/prefix> [gateway]
-#   net-static --undo <card>
+#   net-static [--print] <address/prefix> [card] [gateway]
+#   net-static --undo [card]
 #
-# Without a gateway only that network is reached, and the internet stays on the
-# link it is on. With one, the card becomes the default route.
+# Without a card it takes the wired one. --print only shows the commands, to paste.
+# Without a gateway only that network is reached, and the internet stays on the link
+# it is on. With one, the card becomes the default route.
 set -euo pipefail
 
 usage() { sed -n '5,6s/^# *//p' "$0" >&2; exit 2; }
-undo=false
-[[ ${1-} == --undo ]] && { undo=true; shift; }
-card=${1-} addr=${2-} gateway=${3-}
-[[ $card =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || usage
-ip link show dev "$card" >/dev/null || { echo "Cards here: $(ip -br link | awk '{print $1}' | xargs)" >&2; exit 1; }
+undo=false print=false
+case ${1-} in
+  --undo) undo=true; shift ;;
+  --print) print=true; shift ;;
+esac
+
+addr=""
 if ! $undo; then
-  [[ $addr =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}/([0-9]|[12][0-9]|3[0-2])$ ]] || { echo "The address needs its prefix, like 192.168.1.5/24" >&2; usage; }
-  [[ -z $gateway || $gateway =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || { echo "The gateway is a plain address, like 192.168.1.1" >&2; usage; }
+  addr=${1-}
+  [[ $addr =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}/([0-9]|[12][0-9]|3[0-2])$ ]] || { echo "The address comes first, with its prefix, like 192.168.1.5/24" >&2; usage; }
+  shift
+fi
+card=${1-} gateway=${2-}
+[[ -z $gateway || $gateway =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || { echo "The gateway is a plain address, like 192.168.1.1" >&2; usage; }
+
+cards=$(ip -br link | awk '{sub(/@.*/, "", $1); print $1}')
+if [[ -z $card ]]; then
+  card=$(grep -E '^(en|eth)' <<<"$cards" || true)
+  [[ -n $card && $card != *$'\n'* ]] || { echo "Say which card, there is not exactly one wired: $(xargs <<<"$cards")" >&2; exit 1; }
+fi
+grep -qxF -- "$card" <<<"$cards" || { echo "No card $card. Cards here: $(xargs <<<"$cards")" >&2; exit 1; }
+
+if $print; then
+  echo "CARD=$card"
+  echo "ADDR=$addr"
+  if [[ -n $gateway ]]; then echo "GATEWAY=$gateway"; fi
+  # shellcheck disable=SC2016 # printed as they are, for the shell they are pasted in
+  printf '%s\n' '' 'sudo nmcli device set "$CARD" managed no' 'sudo ip addr flush dev "$CARD"' \
+    'sudo ip link set "$CARD" up' 'sudo ip addr add "$ADDR" dev "$CARD"'
+  # shellcheck disable=SC2016
+  if [[ -n $gateway ]]; then echo 'sudo ip route replace default via "$GATEWAY" dev "$CARD"'; fi
+  # shellcheck disable=SC2016
+  printf '%s\n' '' '# back to normal (a reboot does it too)' '# sudo ip addr flush dev "$CARD"; sudo nmcli device set "$CARD" managed yes'
+  exit 0
 fi
 
 as_root=()

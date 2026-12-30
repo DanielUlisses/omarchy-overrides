@@ -43,6 +43,7 @@ export default function (pi: ExtensionAPI) {
       const why = pathReason(event.toolName, path, ctx.cwd);
       return why ? ask(ctx, `${event.toolName} ${resolve(ctx.cwd, path)}`, `${event.toolName} ${path}`, why) : undefined;
     }
+    if (event.toolName === "ask") return undefined;
     const what = `${event.toolName} ${JSON.stringify(input).slice(0, 300)}`;
     return ask(ctx, what, what, "uses a tool that is not on the read-only list");
   });

@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""Search the offline Arch Wiki and print only the sections that answer.
+
+  wiki <words>            the best sections: wiki bluetooth headset no sound
+  wiki --page <title>     the section names of one page, then: wiki --page <title> <words>
+
+Needs the arch-wiki-lite package. The first run builds an index (some seconds).
+"""
+import gzip, os, re, sqlite3, sys
+
+SOURCE = "/usr/share/doc/arch-wiki/text"
+CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "arch-wiki-sections.db")
+STOP = set("a an the my is are was it its i to of in on for and or not no do does how what which who why when can you me "
+           "this that with from at by be get got have has there want need should help please linux arch laptop computer".split())
+
+
+def sections(lines):
+    """A page's text as (heading, body). The headings are the ones its contents list names."""
+    clean = [re.sub(r"@@[bw]", "", l) for l in lines]
+    names, start = set(), 0
+    for i, line in enumerate(clean):
+        if line.strip() == "Contents" and not start:
+            start = i
+        elif start and re.fullmatch(r"\s+\d+(\.\d+)*", line):
+            follow = next((x.strip() for x in clean[i + 1:i + 6] if x.strip()), "")
+            names.add(follow)
+            last = i
+    body = clean[last + 6:] if names else clean
+    heading, text = "", []
+    for line in body:
+        if line and not line[0].isspace() and line.strip() in names:
+            yield heading, "\n".join(text)
+            heading, text = line.strip(), []
+        elif line.strip():
+            text.append(line.rstrip())
+    yield heading, "\n".join(text)
+
+
+def build():
+    titles = {}
+    for line in open(SOURCE + "/index", encoding="utf-8"):
+        name, _, number = line.rstrip("\n").rpartition(" ")
+        if name.startswith("en/"):
+            titles[number] = name[3:].replace("_", " ")
+    part = f"{CACHE}.{os.getpid()}"
+    os.makedirs(os.path.dirname(CACHE), exist_ok=True)
+    db = sqlite3.connect(part)
+    db.execute("CREATE VIRTUAL TABLE s USING fts5(title, heading, body, tokenize='porter unicode61')")
+    def store(number, lines):
+        if number in titles and not re.search(r"^(ArchWiki|Help|User|Category|Template|DeveloperWiki)[: ]", titles[number]):
+            db.executemany("INSERT INTO s VALUES (?,?,?)", ((titles[number], h, b) for h, b in sections(lines) if len(b) > 40))
+    now, page = None, []
+    with gzip.open(SOURCE + "/arch-wiki.txt.gz", "rt", encoding="utf-8", errors="replace") as f:
+        for line in f:
+            number, _, text = line.rstrip("\n").partition(":")
+            if number != now:
+                store(now, page)
+                now, page = number, []
+            page.append(text)
+    store(now, page)
+    db.commit()
+    db.close()
+    os.replace(part, CACHE)
+
+
+def main():
+    args = sys.argv[1:]
+    if not args or args[0] in ("-h", "--help"):
+        sys.exit(__doc__.strip())
+    if not os.path.exists(SOURCE + "/index"):
+        sys.exit("The offline wiki is not installed: omarchy pkg add arch-wiki-lite")
+    if not os.path.exists(CACHE) or os.path.getmtime(CACHE) < os.path.getctime(SOURCE + "/index"):
+        build()
+    db = sqlite3.connect(f"file:{CACHE}?mode=ro", uri=True)
+    page = None
+    if args[0] == "--page" and len(args) > 1:
+        row = db.execute("SELECT title FROM s WHERE lower(title) = lower(?) LIMIT 1", (args[1].replace("_", " "),)).fetchone()
+        if not row:
+            sys.exit(f"No page called {args[1]}. Search instead: wiki {args[1]}")
+        page, args = row[0], args[2:]
+        if not args:
+            names = [r[0] for r in db.execute("SELECT heading FROM s WHERE title = ?", (page,)) if r[0]]
+            sys.exit(print(f"{page}: " + " | ".join(names)))
+    words = [w for w in re.findall(r"[a-z0-9][a-z0-9_.-]*", " ".join(args).lower()) if w not in STOP]
+    if not words:
+        sys.exit("Nothing to search for.")
+    match = " OR ".join('"%s"' % w for w in dict.fromkeys(words))
+    rows = db.execute("SELECT title, heading, body, bm25(s, 6.0, 4.0, 1.0) FROM s WHERE s MATCH ?" + (" AND title = ?" if page else "") +
+                      " ORDER BY 4 LIMIT 40", (match, page) if page else (match,)).fetchall()
+    # A section that has more of the asked words beats one that repeats a single word.
+    has = lambda r: sum(w.rstrip("s") in " ".join(r[:3]).lower() for w in set(words))
+    # Pages about one laptop model crowd out the general answer.
+    other = re.compile(r"^(Lenovo|Framework|MSI|Dell|HP|ASUS|Acer|Razer|Apple|Mac|Samsung|Sony|Toshiba|Microsoft Surface|Huawei|Xiaomi|LG|Fujitsu|Clevo|System76|Tuxedo|Laptop/)", re.I)
+    rows = [r for r in rows if page or not other.match(r[0]) or r[0].split()[0].lower() in words] or rows
+    rows.sort(key=lambda r: (-has(r), r[3]))
+    if not rows:
+        sys.exit("The wiki has nothing on that.")
+    left = 2600
+    for title, heading, body, _ in rows[:3]:
+        text = body[:1100] + (" [...]" if len(body) > 1100 else "")
+        if left < 300:
+            break
+        print(f"## Arch Wiki, {title}{': ' + heading if heading else ''}\n{text[:left]}\n")
+        left -= len(text)
+
+
+main()

@@ -1,0 +1,98 @@
+#!/bin/bash
+# Where the network is broken, for a small local model or a person in a hurry: tests each
+# step on the way out (card, address, router, internet, names) and says which one fails
+# first. Needs no internet. Changes nothing.
+#
+#   net-check            this laptop's way out, and what happened to it today
+#   net-check <host>     one machine, by name or address: net-check 192.168.1.10
+set -uo pipefail
+host=${1-}
+[[ $host != -* ]] || { sed -n '6,7s/^# *//p' "$0"; exit 0; }
+
+answers() { ping -n -q -c 3 -i 0.2 -W 1 "$1" 2>/dev/null | awk -F'[ /]' '/packet loss/ { for (i = 1; i <= NF; i++) if ($i ~ /%$/) loss = $i } /^rtt/ { ms = $8 } END { if (loss == "" || loss == "100%") exit 1; printf "%s lost, %s ms", loss, ms }'; }
+# shellcheck disable=SC2016 # $0 and $1 are for the inner bash
+port() { timeout 1 bash -c 'exec 3<>"/dev/tcp/$0/$1"' "$1" "$2" 2>/dev/null; }
+
+if [[ -n $host ]]; then
+  ip=$(timeout 4 getent ahostsv4 "$host" | awk 'NR == 1 { print $1 }')
+  if [[ -z $ip ]]; then echo "VERDICT: the name $host has no address. Try its IP, or run net-check to test the names step."; exit 0; fi
+  route=$(ip route get "$ip" 2>&1 | head -1); dev=$(sed -n 's/.* dev \([^ ]*\).*/\1/p' <<<"$route")
+  mapfile -t open < <(for p in 22 53 80 443 3389 8080; do { port "$ip" "$p" && echo "$p"; } & done | sort -n)
+  if ping=$(answers "$ip"); then echo "VERDICT: $host ($ip) is reachable: $ping."
+  elif ((${#open[@]})); then echo "VERDICT: $host ($ip) is reachable, but does not answer ping."
+  elif [[ -z $dev ]]; then echo "VERDICT: this laptop has no route to $ip."
+  elif [[ $route != *" via "* && $(ip neigh show "$ip" dev "$dev") != *lladdr* ]]; then
+    echo "VERDICT: nothing answers at $ip on this network ($dev). It is off, on another cable or network, or has another address."
+  elif [[ $route != *" via "* ]]; then echo "VERDICT: a machine has the address $ip, but it does not answer: its firewall drops the traffic, or it just went off."
+  else echo "VERDICT: no answer from $ip through $dev. It is off, or a firewall drops the traffic."; fi
+  echo "  route: $route"
+  echo "  open ports of 22 53 80 443 3389 8080: ${open[*]:-none}"
+  exit 0
+fi
+
+cards=$(nmcli -t -f DEVICE,TYPE,STATE,CONNECTION device 2>/dev/null | grep -E ':(wifi|ethernet):' || true)
+read -r gw dev < <(ip -j route show default 2>/dev/null | jq -r 'sort_by(.metric // 0)[0] // empty | "\(.gateway // "-") \(.dev)"') || true
+gw=${gw-} dev=${dev-}
+address=$([[ -n $dev ]] && ip -4 -br address show dev "$dev" | awk '{ print $3 }')
+router=""; [[ -n $gw && $gw != - ]] && router=$(answers "$gw")
+net=$(answers 1.1.1.1 || answers 9.9.9.9) || { port 1.1.1.1 443 && net="ping blocked, but port 443 answers"; }
+name=$(timeout 4 getent ahostsv4 archlinux.org | awk 'NR == 1 { print $1 }')
+portal=$(nmcli networking connectivity 2>/dev/null)
+
+# Today's story, one line per event, with the network it happened on and whose fault it was.
+story() {
+  gawk '
+    function at(t) { return strftime("%H:%M", t) }
+    function say(t, text) { print "  " at(t) " " text }
+    # Connected, and the internet not there: said when it ends, with how long it took.
+    function ended(t) { if (dead && t - dead >= 60) say(dead, net ": connected, but no internet for " int((t - dead) / 60 + 0.5) " min. NOT the laptop: the fault is behind " net); dead = 0 }
+    match($0, /\[([0-9]+)\.[0-9]+\] (.*)/, m) { t = m[1]; line = m[2] } !m[1] { next }
+    match(line, /connection-activate" .*name="([^"]+)"/, n) { ended(t); if (net && net != n[1]) { say(t, "you switched from " net " to " n[1]); left[net]++ } else if (!net) say(t, "you connected to " n[1]); asked = 1; next }
+    line ~ /audit: op="(device-disconnect|connection-deactivate)"/ { ended(t); say(t, "you disconnected " (net ? net : "the network")); if (net) left[net]++; asked = 1; net = ""; next }
+    match(line, /Connected to wireless network "([^"]+)"/, n) { if (net != n[1] && !asked) say(t, "the laptop joined " n[1] " by itself"); net = n[1]; dead = t; asked = 0; next }
+    line ~ /state is now CONNECTED_GLOBAL/ { ended(t); dead = 0; good = 1; next }
+    line ~ /state is now CONNECTED_SITE/ { if (good) dead = t; good = 0; next }
+    match(line, /device \((wl|en|eth)[^)]*\): state change: activated -> .*reason .([a-z-]+)/, n) {
+      good = 0
+      if (n[2] ~ /^(user-requested|new-activation|sleeping|unmanaged)$/) { ended(t); next }
+      ended(t)
+      if (n[2] == "ssid-not-found") why = net " disappeared: switched off, or out of range. NOT the laptop"
+      else if (n[2] == "carrier-changed") why = "the cable came out"
+      else if (n[2] ~ /ip-config|dhcp/) why = net " gave no address: its router, NOT the laptop"
+      else if (n[2] ~ /secrets|auth/) why = net " refused the password"
+      else why = net " was lost (" n[2] ")"
+      say(t, why); net = "" }
+    END { ended(systime()); for (name in left) if (left[name] > 1) print "  In all, you moved away from " name " " left[name] " times today." }'
+}
+drops=$(journalctl -q -u NetworkManager --since today --no-pager -o cat 2>/dev/null | story)
+last=$(grep -E 'NOT the laptop|was lost|came out|refused' <<<"$drops" | tail -1 | sed 's/^ *//')
+# The laptop's own fault leaves marks: the Wi-Fi card's firmware failing.
+card=$(journalctl -q -k --since today --no-pager -o short 2>/dev/null | grep -iE 'iwlwifi|ath1|mt79|rtw' | grep -icE 'microcode|firmware (error|crash)|hardware error|failed to start|timeout')
+
+if [[ -z $dev ]]; then
+  if grep -q ':ethernet:connect' <<<"$cards" && ! grep -q ':connected:' <<<"$cards"; then
+    echo "VERDICT: the cable is in but the network gives no address (no DHCP). A fixed address is needed: net-static."
+  elif grep -q ':connected:' <<<"$cards"; then echo "VERDICT: connected, but with no way out (no router set). Only machines on this network are reachable."
+  else echo "VERDICT: not connected to any network."; fi
+elif [[ $portal == portal ]]; then echo "VERDICT: this network wants a login page first. Open http://neverssl.com in the browser."
+elif [[ -n $net && -n $name ]]; then echo "VERDICT: the network works now. $([[ -n $last ]] && echo "Last failure today: $last." || echo "No failure today.")"
+elif [[ -n $net ]]; then echo "VERDICT: the internet works but names (DNS) do not."
+elif [[ -n $router ]]; then echo "VERDICT: this laptop and the router are fine. The internet beyond the router is down: the router or the provider, not this laptop."
+else echo "VERDICT: connected on $dev, but the router ($gw) does not answer. Reconnect, or the router is the problem."; fi
+
+echo "## Steps"
+while IFS=: read -r d type state con; do
+  [[ -n $d ]] || continue
+  extra=""; [[ $type == wifi && $state == connected ]] && extra=", signal $(nmcli -t -f IN-USE,SIGNAL device wifi list ifname "$d" --rescan no 2>/dev/null | sed -n 's/^\*://p' | head -1)%"
+  [[ $type == ethernet && $(cat "/sys/class/net/$d/carrier" 2>/dev/null) != 1 ]] && extra=", no cable"
+  echo "  1 card $d ($type): $state${con:+ to $con}$extra"
+done <<<"$cards"
+echo "  2 address: ${address:-none}"
+echo "  3 router ${gw:-none}: ${router:-no answer}"
+echo "  4 internet: ${net:-no answer}"
+echo "  5 names: $([[ -n $name ]] && echo work || echo "do not work")"
+if command -v tailscale >/dev/null; then echo "  tailscale: $(timeout 2 tailscale status --json 2>/dev/null | jq -r '.BackendState + (if .ExitNodeStatus then ", all traffic goes through an exit node" else "" end)' || echo unknown)"; fi
+
+if ((card)); then echo "  this laptop: $card Wi-Fi card errors in today's log, so the laptop may be at fault: journalctl -k | grep iwlwifi"; else echo "  this laptop: no Wi-Fi card errors in today's log"; fi
+echo "## What happened today"
+tail -16 <<<"${drops:-  nothing: no drops}"

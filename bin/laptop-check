@@ -1,0 +1,68 @@
+#!/bin/bash
+# What this laptop is doing now, short enough for a small local model (or a person in a
+# hurry): memory and CPU per app, crashes, failed services and recent errors. Reads only.
+#
+#   laptop-check          everything
+#   laptop-check <app>    one app, by part of its name: laptop-check teams
+set -uo pipefail
+app=${1-}
+[[ $app != -* ]] || { sed -n '5,6s/^# *//p' "$0"; exit 0; }
+
+# Processes of one app added up under the systemd scope that started them, or their name.
+per_app() {
+  ps -eo rss=,pcpu=,comm=,cgroup= | awk '
+    { name = $3; n = split($0, part, "/"); unit = part[n]
+      if (unit ~ /^app-.*\.(scope|service)$/) {
+        gsub(/^app-(Hyprland-|gnome-|graphical-)?|@.*|-[0-9a-f]+\.scope$|\.(scope|service)$/, "", unit); gsub(/\\x2d/, "-", unit); name = unit }
+      if ($3 ~ /^(llama-server|ollama)$/) next # the assistant asking, busy because it was asked
+      # The scope of a terminal holds all that runs in it: say what, not "foot".
+      if (name ~ /^(foot|alacritty|ghostty|kitty|xdg-terminal-exec|pi-local|com.mitchellh.ghostty)$/ && $3 != name) name = $3 "(in-a-terminal)"
+      mem[name] += $1; cpu[name] += $2; count[name]++ }
+    END { for (i in mem) printf "%d %.1f %d %s\n", mem[i] / 1024, cpu[i] / 100, count[i], i }' | sort -rn
+}
+table() { awk '{ printf "  %6d MB  %4.1f CPU cores busy  %3d processes  %s\n", $1, $2, $3, $4 }'; }
+
+if [[ -n $app ]]; then
+  echo "## $app now (this laptop has $(nproc) CPU cores)"
+  found=$(per_app | grep -i -F -- "$app" || true)
+  if [[ -n $found ]]; then table <<<"$found"; else echo "  not running under that name"; fi
+  mapfile -t pids < <(pgrep -i -- "$app" | head -5)
+  if ((${#pids[@]})); then echo "## Its main processes (state S or R = normal, D = stuck on disk, Z = dead)"; ps -o pid=,stat=,etime=,rss=,args= -p "$(IFS=,; echo "${pids[*]}")" | cut -c1-140; fi
+  main=$(pgrep -i -o -- "$app"); scope=$(sed 's|.*/||; s/\\x2d/-/g; s/^app-//; s/^Hyprland-//; s/-[0-9a-f]*\.scope$//' "/proc/${main:-0}/cgroup" 2>/dev/null)
+  if [[ -n $main ]]; then
+    echo "## To restart it"
+    desktop=$(find ~/.local/share/applications /usr/share/applications -iname "${scope:-$app}.desktop" -printf '%f\n' 2>/dev/null | head -1)
+    if [[ -n $desktop ]]; then echo "  kill $main; sleep 2; gtk-launch ${desktop%.desktop}"; else echo "  kill $main   # then open it again from the launcher"; fi
+  fi
+  echo "## Its windows"
+  hyprctl clients -j 2>/dev/null | jq -r --arg a "$app" '.[] | select((.class + .title) | ascii_downcase | contains($a | ascii_downcase)) | "  \(.class) on workspace \(.workspace.name)"' | sort | uniq -c
+  echo "## Its crashes, last 7 days"
+  coredumpctl list --no-pager --since "-7d" 2>/dev/null | grep -i -F -- "$app" | tail -5 | cut -c1-140 || true
+  echo "## Its errors, last hour"
+  journalctl --no-pager -q -p warning --since "-1h" -o cat 2>/dev/null | grep -i -F -- "$app" | cut -c1-160 | sort | uniq -c | sort -rn | head -6
+  exit 0
+fi
+
+read -r free_mb total_mb < <(free -m | awk '/^Mem/ { print $7, $2 }')
+wait_mem=$(awk '/^some/ { split($3, a, "="); print int(a[2]) }' /proc/pressure/memory)
+cores=$(nproc); load=$(cut -d. -f1 /proc/loadavg); failed=$({ systemctl --failed --no-legend --plain; systemctl --user --failed --no-legend --plain; } | awk '{ print $1 }')
+if ((free_mb * 10 < total_mb || wait_mem > 10)); then m="memory is SHORT ($free_mb of $total_mb MB free)"; else m="memory is fine ($free_mb of $total_mb MB free)"; fi
+if ((load > cores)); then c="the CPU is overloaded (load $load on $cores cores)"; else c="the CPU is not overloaded (load $load on $cores cores)"; fi
+echo "VERDICT: $m; $c; failed services (they do not slow it down): $(paste -sd' ' <<<"${failed:-none}")."
+echo "## Memory"
+free -m | awk '/^Mem/ { printf "  %d MB of %d MB available\n", $7, $2 } /^Swap/ { printf "  swap: %d MB of %d MB used", $3, $2 }'; echo " ($(swapon --show=NAME --noheadings | paste -sd' '))"
+awk '/^some/ { split($3, a, "="); print "  waiting for memory now: " a[2] "% of the time (over 10% feels slow)" }' /proc/pressure/memory
+echo "## Apps using the most memory"; per_app | head -7 | table
+echo "## Apps using the most CPU (of $cores cores, average since they started)"; per_app | sort -k2 -rn | head -4 | table
+ai=$(ps -C llama-server,ollama -o rss= | awk '{ s += $1 } END { print int(s / 1024) }')
+((ai > 6000)) && echo "## The local AI itself uses $ai MB. It frees it after 5 idle minutes; now: ollama stop <model>, names in ollama ps"
+echo "## Load"; echo "  $(cut -d' ' -f1-3 /proc/loadavg) on $(nproc) cores"
+echo "## Disk"; df -h --output=pcent,avail,target / /home | tail -n +2 | sed 's/^/  /'
+gpu=$(nvidia-smi --query-gpu=memory.used,memory.total --format=csv,noheader 2>/dev/null) && echo "## NVIDIA memory" && echo "  $gpu"
+echo "## Failed services, and the last thing each said"
+for u in $failed; do
+  scope=(); systemctl --user is-failed -q "$u" && scope=(--user)
+  why=$(journalctl "${scope[@]}" -q -u "$u" -n 12 -o cat --no-pager 2>/dev/null | grep -iE 'error|fail|denied|not found|cannot' | grep -v 'Failed with result\|Failed to start' | tail -1 | cut -c1-140)
+  echo "  $u: ${why:-no reason in its log}"; echo "    more: journalctl ${scope[*]:+--user }-u $u -n 30"
+done
+echo "## Crashes today"; coredumpctl list --no-pager --no-legend --since today 2>/dev/null | awk '{ n = split($10, p, "/"); if (p[n] != "llama-server") print p[n] }' | sort | uniq -c | sort -rn | head -5

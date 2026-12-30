@@ -7,7 +7,7 @@
 # overrides/omarchy-overrides.lua.
 set -u
 WORK="$HOME/scratch/pi" # where its scripts land; it may write here without asking
-MODEL="ollama/qwen3:4b-instruct"
+MODEL="ollama/qwen3.5-text:4b"
 AGENT="$HOME/.pi/agent"
 
 addr() { hyprctl clients -j | jq -r 'first(.[] | select(.class == "pi-local") | .address) // empty'; }
@@ -27,21 +27,35 @@ fit() {
   hyprctl dispatch "hl.dsp.window.move({ x = $x, y = $y, relative = false, window = \"address:$a\" })" >/dev/null
 }
 
+shown() { hyprctl monitors -j | jq -e 'any(.[]; .specialWorkspace.name == "special:pi")' >/dev/null; }
+
+# Its rule maps it "silent", so nothing promises it the keyboard: a window that opens
+# slowly, or under a still mouse, left the typing in the window below. Ask until it has it.
+focus() {
+  local a=$1
+  for _ in $(seq 10); do
+    [ "$(hyprctl activewindow -j | jq -r '.address // empty')" = "$a" ] && return 0
+    hyprctl dispatch "hl.dsp.focus({ window = \"address:$a\" })" >/dev/null
+    sleep 0.05
+  done
+}
+
 a=$(addr)
 if [ -z "$a" ]; then
   mkdir -p "$WORK"
-  # Only our own skills and the four file tools: Omarchy's skills and web tools take a
-  # quarter of the context, and a small model picks worse from a longer list.
-  run="pi --model '$MODEL' --no-mcp --tools read,bash,edit,write --no-skills"
-  for s in devboxes meetings secretary scripts; do run+=" --skill '$AGENT/skills/$s'"; done
+  # Our own skills, Omarchy's main one and the four file tools: the rest of Omarchy's
+  # skills and web tools fill the context, and a small model picks worse from a long list.
+  run="pi --model '$MODEL' --thinking off --no-mcp --tools read,bash,edit,write,ask --no-skills"
+  for s in devboxes meetings secretary scripts omarchy; do run+=" --skill '$AGENT/skills/$s'"; done
   setsid uwsm-app -- xdg-terminal-exec --app-id=pi-local --dir="$WORK" \
     -e bash -ic "cd '$WORK' && $run; exec bash" >/dev/null 2>&1 &
   for _ in $(seq 50); do a=$(addr); [ -n "$a" ] && break; sleep 0.1; done
   # Already showing special:pi: the new window maps into it, nothing to toggle.
-  if hyprctl monitors -j | jq -e 'any(.[]; .specialWorkspace.name == "special:pi")' >/dev/null; then
-    [ -n "$a" ] && fit "$a"
+  if shown; then
+    [ -n "$a" ] && fit "$a" && focus "$a"
     exit 0
   fi
 fi
 hyprctl dispatch 'hl.dsp.workspace.toggle_special("pi")' >/dev/null
-[ -n "$a" ] && fit "$a"
+# The same key hides it: only take the keyboard when it is now showing.
+if [ -n "$a" ] && shown; then fit "$a"; focus "$a"; fi

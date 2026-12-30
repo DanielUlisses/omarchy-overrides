@@ -20,9 +20,18 @@ const READ_ONLY_CALLS: RegExp[] = [
   /^systemctl( --user)? (status|is-active|is-enabled|list-units|list-timers|cat|show)\b/,
   /^pacman -(Q|Si|Ss)\w*\b/,
   /^hostnamectl( status)?$/,
+  /^omarchy (commands|version|(theme|font) (list|current))( --(json|markdown|all|check))*$/,
+  /^omarchy( [a-z][a-z-]*){0,3} --help$/,
   /^ollama (list|ps|show)\b/,
   /^hyprctl( -j)? (monitors|clients|workspaces|binds|layers|version|activewindow|devices)( -j)?$/,
   /^bash -n [^\s]+$/,
+  /^audio-check$/,
+  /^(laptop|net)-check( [\w.-]+)?$/,
+  /^wiki( --page)?( [\w."'-]+)+$/,
+  /^command -v [\w.-]+$/,
+  /^journalctl( (--user|--no-pager|-q|-b|-r|-e|-x|-p \w+|-n \d+|-u [\w@.-]+|--since \S+))*$/,
+  /^coredumpctl (list|info)( [\w.-]+)*$/,
+  /^net-static --print( [\w.:\/-]+){1,3}$/,
 ];
 
 // Flags that make a reading program write or run something.

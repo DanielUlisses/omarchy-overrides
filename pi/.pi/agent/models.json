@@ -1,0 +1,16 @@
+{
+  "$schema": "https://pi.dev/schemas/models.schema.json",
+  "providers": {
+    "ollama": {
+      "name": "Ollama (this machine, offline)",
+      "baseUrl": "http://127.0.0.1:11434/v1",
+      "api": "openai-completions",
+      "apiKey": "ollama",
+      "compat": { "supportsDeveloperRole": false, "supportsReasoningEffort": false },
+      "models": [
+        { "id": "qwen3:4b-instruct", "name": "Qwen3 4B", "contextWindow": 16384, "maxTokens": 4096 },
+        { "id": "mimo-v2.6:9b", "name": "MiMo 9B", "contextWindow": 16384, "maxTokens": 4096 }
+      ]
+    }
+  }
+}

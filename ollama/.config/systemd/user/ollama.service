@@ -6,6 +6,12 @@ After=network.target
 ExecStart=/usr/bin/ollama serve
 Environment=OLLAMA_HOST=127.0.0.1:11434
 Environment=OLLAMA_MODELS=%h/.local/share/ollama/models
+# The default of 4096 fills up after a few tool calls.
+Environment=OLLAMA_CONTEXT_LENGTH=16384
+# Half the memory for the context, so more of the model fits on the GPU.
+Environment=OLLAMA_KV_CACHE_TYPE=q8_0
+# GPU memory llama.cpp leaves free (MiB, default 1024). The screen runs on the Intel GPU.
+Environment=LLAMA_ARG_FIT_TARGET=384
 Environment=OLLAMA_KEEP_ALIVE=5m
 Environment=OLLAMA_MAX_LOADED_MODELS=1
 Environment=OLLAMA_FLASH_ATTENTION=1

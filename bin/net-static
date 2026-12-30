@@ -1,0 +1,42 @@
+#!/bin/bash
+# A static IP on a network card until the next reboot, to reach a network that
+# has no DHCP. Nothing is saved: --undo or a reboot goes back to NetworkManager.
+#
+#   net-static <card> <address/prefix> [gateway]
+#   net-static --undo <card>
+#
+# Without a gateway only that network is reached, and the internet stays on the
+# link it is on. With one, the card becomes the default route.
+set -euo pipefail
+
+usage() { sed -n '5,6s/^# *//p' "$0" >&2; exit 2; }
+undo=false
+[[ ${1-} == --undo ]] && { undo=true; shift; }
+card=${1-} addr=${2-} gateway=${3-}
+[[ $card =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || usage
+ip link show dev "$card" >/dev/null || { echo "Cards here: $(ip -br link | awk '{print $1}' | xargs)" >&2; exit 1; }
+if ! $undo; then
+  [[ $addr =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}/([0-9]|[12][0-9]|3[0-2])$ ]] || { echo "The address needs its prefix, like 192.168.1.5/24" >&2; usage; }
+  [[ -z $gateway || $gateway =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || { echo "The gateway is a plain address, like 192.168.1.1" >&2; usage; }
+fi
+
+as_root=()
+[[ $EUID -eq 0 ]] || as_root=(sudo)
+managed() { if command -v nmcli >/dev/null && nmcli general status >/dev/null 2>&1; then "${as_root[@]}" nmcli device set "$card" managed "$1"; fi; }
+
+if $undo; then
+  "${as_root[@]}" ip addr flush dev "$card"
+  managed yes
+  echo "$card is back with NetworkManager."
+  exit 0
+fi
+
+managed no # or it takes the address off again
+"${as_root[@]}" ip addr flush dev "$card"
+"${as_root[@]}" ip link set "$card" up
+"${as_root[@]}" ip addr add "$addr" dev "$card"
+if [[ -n $gateway ]]; then "${as_root[@]}" ip route replace default via "$gateway" dev "$card"; fi
+
+ip -br addr show dev "$card"
+ip route show dev "$card"
+[[ $(cat "/sys/class/net/$card/carrier" 2>/dev/null || echo 1) == 1 ]] || echo "No link on $card: is the cable in?" >&2

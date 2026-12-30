@@ -1,0 +1,47 @@
+#!/bin/bash
+# The offline assistant (pi on a local Ollama model) as a drop-down on SUPER+P: a
+# terminal parked on special:pi, floating across the top of the screen. First press
+# starts it, later presses show and hide it; quitting pi drops to a shell so the window
+# survives. Same shape as bin/omarchy-secretary, whose header explains fit(). Its model,
+# instructions, skills and guard are in pi/.pi/agent. Placement rule:
+# overrides/omarchy-overrides.lua.
+set -u
+WORK="$HOME/scratch/pi" # where its scripts land; it may write here without asking
+MODEL="ollama/qwen3:4b-instruct"
+AGENT="$HOME/.pi/agent"
+
+addr() { hyprctl clients -j | jq -r 'first(.[] | select(.class == "pi-local") | .address) // empty'; }
+
+fit() {
+  local a=$1 geo
+  geo=$(hyprctl monitors -j | jq -r '
+    first(.[] | select(.specialWorkspace.name == "special:pi")) // empty
+    | .scale as $s
+    | (if .transform % 2 == 1 then [.height, .width] else [.width, .height] end
+       | map(. / $s)) as [$w, $h]
+    | [(.x + $w * 0.05), (.y + $h * 0.03), ($w * 0.9), ($h * 0.6)] | map(floor) | @tsv
+  ')
+  [ -n "$geo" ] || return 0
+  read -r x y w h <<<"$geo"
+  hyprctl dispatch "hl.dsp.window.resize({ x = $w, y = $h, relative = false, window = \"address:$a\" })" >/dev/null
+  hyprctl dispatch "hl.dsp.window.move({ x = $x, y = $y, relative = false, window = \"address:$a\" })" >/dev/null
+}
+
+a=$(addr)
+if [ -z "$a" ]; then
+  mkdir -p "$WORK"
+  # Only our own skills and the four file tools: Omarchy's skills and web tools take a
+  # quarter of the context, and a small model picks worse from a longer list.
+  run="pi --model '$MODEL' --no-mcp --tools read,bash,edit,write --no-skills"
+  for s in devboxes meetings secretary scripts; do run+=" --skill '$AGENT/skills/$s'"; done
+  setsid uwsm-app -- xdg-terminal-exec --app-id=pi-local --dir="$WORK" \
+    -e bash -ic "cd '$WORK' && $run; exec bash" >/dev/null 2>&1 &
+  for _ in $(seq 50); do a=$(addr); [ -n "$a" ] && break; sleep 0.1; done
+  # Already showing special:pi: the new window maps into it, nothing to toggle.
+  if hyprctl monitors -j | jq -e 'any(.[]; .specialWorkspace.name == "special:pi")' >/dev/null; then
+    [ -n "$a" ] && fit "$a"
+    exit 0
+  fi
+fi
+hyprctl dispatch 'hl.dsp.workspace.toggle_special("pi")' >/dev/null
+[ -n "$a" ] && fit "$a"

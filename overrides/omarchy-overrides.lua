@@ -283,6 +283,16 @@ o.window("^(secretary)$", {
 })
 o.bind("SUPER + S", "Secretary", "/home/daniel/repos/daniel/omarchy-overrides/bin/omarchy-secretary")
 
+-- Offline assistant drop-down (bin/omarchy-pi): pi on a local Ollama model, on its own
+-- special workspace, placed like the secretary.
+o.window("^(pi-local)$", {
+	workspace = "special:pi silent",
+	float = true,
+	size = { "(monitor_w*0.9)", "(monitor_h*0.6)" },
+	move = { "(monitor_w*0.05)", "(monitor_h*0.03)" },
+})
+o.bind("SUPER + P", "Offline assistant", "/home/daniel/repos/daniel/omarchy-overrides/bin/omarchy-pi")
+
 -- Music drop-down (bin/omarchy-music): cliamp on its own special workspace, floating and
 -- centered, so it plays hidden and comes back on the same key. Replaces Omarchy's
 -- SUPER+SHIFT+ALT+M "Music TUI", which launched or focused cliamp on a normal workspace;

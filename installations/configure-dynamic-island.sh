@@ -32,7 +32,7 @@ main=${main:-focused} # no rule yet: follow focus rather than pick the laptop
 
 tmp=$(mktemp)
 jq --arg m "$main" '(.plugins[] | select(.id=="omarchy-dynamic-island")) |= (.monitor = $m | .reserveSpace = false
-  | .secretaryPath = "~/repos/daniel/secretary" | .chatWorkspace = "secretary" | .chatModel = "claude-sonnet-5-5")' \
+  | .secretaryPath = "~/repos/daniel/secretary" | .chatWorkspace = "secretary" | .chatModel = "claude-sonnet-5-6")' \
   "$SHELL_JSON" >"$tmp" && mv "$tmp" "$SHELL_JSON"
 echo "Dynamic Island on $main, floating over windows; Island Chat starts in Secretary on Sonnet."
 

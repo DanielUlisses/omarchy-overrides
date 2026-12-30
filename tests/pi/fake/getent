@@ -1,0 +1,2 @@
+#!/bin/bash
+[[ -n $NAMES ]] && echo "1.2.3.4 STREAM x"

@@ -1,0 +1,10 @@
+import assert from "node:assert/strict"; import { mkdtempSync } from "node:fs"; import { tmpdir } from "node:os"; import { join } from "node:path";
+process.env.PI_NOTES = join(mkdtempSync(join(tmpdir(), "pi-notes-")), "notes.md");
+const n = await import("../../pi/.pi/agent/extensions/first-look/notes.ts");
+n.remember("the lab router is 192.168.15.1"); n.remember("the lab router is 192.168.15.1"); n.remember("the office printer is 10.0.0.9");
+assert.equal(n.notes().length, 2);
+assert.match(n.remember("my wifi password is hunter2"), /Not saved/);
+assert.deepEqual(n.fitting("what is the address of the lab router?"), ["the lab router is 192.168.15.1"]);
+assert.deepEqual(n.fitting("good morning"), []);
+n.forget("1"); assert.deepEqual(n.notes(), ["the office printer is 10.0.0.9"]);
+console.log("notes ok");

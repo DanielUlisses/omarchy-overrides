@@ -1,0 +1,10 @@
+import { problems } from "../../pi/.pi/agent/extensions/answer-check/check.ts";
+const b=(c:string,l="bash")=>"Text\n```"+l+"\n"+c+"\n```\nmore";
+const good=["systemctl --user restart ollama","systemctl status snapper-cleanup.service","systemctl --failed","kill 1","kill -9 $PID","systemctl --user status voxtype --no-pager","sudo systemctl restart NetworkManager","omarchy commands --json | jq .","omarchy hyprland monitor scaling|rotate","omarchy-shell shell reloadPlugins","omarchy bar position top|bottom","ip -br link","sudo nmcli device status","for f in *.md; do echo \"$f\"; done","ps aux | sort -k4 -rn | head","A=1\nB=\"x y\"\nsudo ip addr add \"$A\" dev \"$B\"","omarchy theme set gruvbox","omarchy restart shell","omarchy theme --help","omarchy update","f() { ls; }\nf","cat <<'E'\nfoo bar\nE","systemctl --user restart ollama 2>&1","kill -9 \"$(pgrep teams)\"","# just a comment","if [ -f x ]; then\n  ls\nfi","sudo -u daniel ls","ls ~/.config/hypr/bindings.lua","$ ls -la","case $x in\n a) ls ;;\nesac","awk '{print $1}' f","ls \\\n  -la","echo a && ls &","export X=1","omarchy","free -h; uptime"];
+const bad=["systemctl restart llama-server","kill -9 99999999","sudo systemctl restart ollama","systemctl --user restart NetworkManager","omarchy-frob x","omarchy hyprland frob now","hyprbar --start","omarchy theme apply x","omarchy bar reload now","net-statik x","/opt/none/bin/x","ls <card>","if then","pkill x && hyprwall-x","sudo foo-bar","cat /path/to/file","ls | frobnicate"];
+let n=0; for(const c of good){const p=problems(b(c)); if(p.length){n++;console.log("FALSE ALARM",JSON.stringify(c),p)}}
+for(const c of bad){const p=problems(b(c)); if(!p.length){n++;console.log("MISSED",JSON.stringify(c))}}
+if(problems("Use `omarchy restart bar`.").length!==1){n++;console.log("inline missed")}
+if(problems("Use `omarchy restart shell`.\n"+b('o.bind("X")',"lua")).length){n++;console.log("inline/lua false")}
+if(!problems("```bash\nfrobnicate").length){n++;console.log("unclosed missed")}
+console.log(n?n+" wrong":"answer check ok: "+good.length+" good, "+bad.length+" bad"); process.exit(n?1:0);

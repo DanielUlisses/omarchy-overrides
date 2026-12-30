@@ -1,5 +1,5 @@
 #!/bin/bash
-# The offline assistant (pi on a local Ollama model) as a drop-down on SUPER+P: a
+# UNFINISHED, see pi/README.md. The offline assistant (pi on a local Ollama model) as a drop-down on SUPER+P: a
 # terminal parked on special:pi, floating across the top of the screen. First press
 # starts it, later presses show and hide it; quitting pi drops to a shell so the window
 # survives. Same shape as bin/omarchy-secretary, whose header explains fit(). Its model,

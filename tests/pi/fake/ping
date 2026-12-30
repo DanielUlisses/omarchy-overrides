@@ -1,0 +1,2 @@
+#!/bin/bash
+for ok in $OK; do [[ ${*: -1} == "$ok" ]] && { echo "3 packets transmitted, 3 received, 0% packet loss, time 1ms"; echo "rtt min/avg/max/mdev = 1/2/3/0 ms"; exit; }; done; exit 1

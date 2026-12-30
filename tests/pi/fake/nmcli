@@ -1,0 +1,2 @@
+#!/bin/bash
+case "$*" in *connectivity*) echo "${PORTAL:-none}";; *"device wifi"*) echo "*:60";; *) echo "${CARDS}";; esac

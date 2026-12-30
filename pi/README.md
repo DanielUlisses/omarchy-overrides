@@ -42,7 +42,17 @@ harness looks first, and the model explains what was found.
 - `net-static` is tested in an isolated network, not yet with a real cable.
 - Drop-down focus on SUPER+P was just fixed and is not confirmed.
 - Questions were mostly asked once each, so the results show direction, not a success rate.
-- Phi-4-mini and Gemma 4 E2B are not compared yet.
+
+## Models compared, 2026-12-30
+
+The baseline is Qwen3.5 4B, text only. Change it only if testing shows the need. Eight
+everyday questions, asked once each through this setup:
+
+- **Qwen3.5 4B**: mostly right, uses the tools, fits the GPU, 3 to 47 s an answer.
+- **Phi-4-mini**: writes tool calls as text instead of making them, only 73% on the GPU at 16K.
+- **Gemma 4 E2B**: fast and small (1.7 GB), but often wrong; once tried to kill the browser unasked.
+- Earlier, without this harness: Bonsai 2 9B was right but slow; Bonsai 2 27B, MiMo 9B and
+  LFM2.5 8B failed or ran out of time.
 
 ## Tests
 

@@ -104,7 +104,8 @@ export function problems(answer: string, tools: Tools = laptop): string[] {
   for (const code of inline) { const p = omarchyProblem(code.trim().split(/\s+/), tools); if (p) found.add(p); }
 
   for (const block of blocks) {
-    const hole = block.match(/<[a-z][\w .-]*>|\bYOUR_\w+|\/path\/to\/\S*/i);
+    // A script's own usage text names its arguments that way, rightly.
+    const hole = block.replace(/^.*\busage\b.*$/gim, "").match(/<[a-z][\w .-]*>|\bYOUR_\w+|\/path\/to\/\S*/i);
     if (hole) found.add(`\`${hole[0]}\` is a placeholder: look the real value up, or ask for it`);
     if (hole) continue; // the shell reads <x> as a redirection
     const syntax = spawnSync("bash", ["-n"], { input: block, encoding: "utf8" });

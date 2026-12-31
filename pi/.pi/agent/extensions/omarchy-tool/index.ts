@@ -25,7 +25,7 @@ export default function (pi: ExtensionAPI) {
       if (!c.reads) {
         if (intent !== "do" || !ctx.hasUI) return say(`Right: \`${c.text}\` is real. It was not run, because Daniel asked how. Give him this command.`);
         const answer = await ctx.ui.select(`It changes something on this laptop:\n\n  ${c.text}\n\nAllow?`, ["Yes, once", "No"]);
-        if (answer !== "Yes, once") { pi.events.emit("pi-local:refused", {}); return say(`Daniel did not allow it, so nothing was changed. Give him the command to run himself: \`${c.text}\`. Then stop.`); }
+        if (answer !== "Yes, once") { pi.events.emit("pi-local:refused", c.text); return say(`Daniel did not allow it, so nothing was changed. Give him the command to run himself: \`${c.text}\`. Then stop.`); }
       }
       const out = await pi.exec("omarchy", c.argv, { timeout: 60000 }); // restarting the sound can take 30 s
       return say(`$ ${c.text}\n${(out.stdout + out.stderr).trim().slice(0, 3000) || (out.code === 0 ? "Done." : "")}${out.code === 0 && !out.killed ? "" : `\nIt FAILED (${out.killed ? "too slow" : out.code}).`}`, !c.reads);

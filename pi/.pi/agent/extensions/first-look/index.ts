@@ -6,7 +6,8 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { execFile } from "node:child_process";
 import { follow, type Match } from "../recipe/recipes.ts";
 import { type Command, Limits, checksFor, commandsFor, wikiFor } from "./look.ts";
-import { adviceFor, type Bind, fixedAddress, intentOf, keysIn, otherMachine, packFor } from "./route.ts";
+import { adviceFor, type Bind, fixedAddress, asksOnly, type Feature, features, featureFor, intentOf, keysIn, otherMachine } from "./route.ts";
+import { decide } from "./decide.ts";
 import { fitting, forget, notes, remember } from "./notes.ts";
 
 function run(cmd: string, args: string[], timeout: number): Promise<string> {
@@ -38,11 +39,25 @@ export default function (pi: ExtensionAPI) {
   pi.on("before_agent_start", async (event, ctx) => {
     if (event.messageType !== "user") return undefined;
     commands ??= await run("omarchy", ["commands", "--json"], 5000).then((s) => JSON.parse(s).commands as Command[]).catch(() => []);
-    const intent = intentOf(event.prompt), other = otherMachine(event.prompt), first = !ctx.sessionManager.getBranch().some((e) => e.type === "message" && e.message.role === "assistant");
-    const unclear = first && intent === "unclear";
+    let intent = intentOf(event.prompt);
+    const other = otherMachine(event.prompt), first = !ctx.sessionManager.getBranch().some((e) => e.type === "message" && e.message.role === "assistant");
+    let unclear = first && intent === "unclear";
     const recipe = (before = unclear ? undefined : follow(event.prompt, before));
-    const still = unclear || intent === "claude" || !!other || !!recipe; // nothing to look up
+    let still = unclear || intent === "claude" || !!other || !!recipe; // nothing to look up
     const checks = still ? [] : checksFor(event.prompt, await apps());
+    let feature: Feature | undefined = still ? undefined : featureFor(event.prompt), decided = "";
+    if (!still && !checks.length && !feature && !fixedAddress(event.prompt)) {
+      const all = features();
+      decided = await decide(event.prompt, all, ctx.model?.id ?? "");
+      feature = all.find((f) => f.name === decided);
+      if (feature?.check.length) checks.push(feature.check);
+      // No verb the rules know ("dim the lamp"), but not a question either: it may change
+      // something, after a yes, when the feature is about doing and not about a check.
+      if (feature && !feature.check.length && intent === "explain" && !asksOnly(event.prompt)) intent = "do";
+      if (decided === "claude") intent = "claude";
+      if (decided === "unclear" && first) unclear = true; // later on, what came before may tell
+      still = unclear || intent === "claude";
+    }
     if (checks.length && ctx.hasUI) ctx.ui.notify(`Checking first: ${checks.map((c) => c.join(" ")).join(", ")}`, "info");
     const found = await Promise.all(checks.map(async ([cmd, ...args]) => {
       const out = await run(cmd, args, 15000);
@@ -60,7 +75,7 @@ export default function (pi: ExtensionAPI) {
     if (recipe) parts.push(recipe.sure
       ? `A tested recipe fits: \`${recipe.recipe.name}\` (${recipe.recipe.what}). Call the recipe tool with that name now: it shows Daniel the commands and asks him. They are:\n${recipe.commands}`
       : `These commands were just made for this laptop by a tested recipe. Answer with exactly this code block, all lines, nothing changed or added inside it:\n\`\`\`bash\n${recipe.commands}\n\`\`\`\nAfter the block say in one or two lines how long it lasts (${recipe.recipe.lasts === "reboot" ? "until the next reboot" : recipe.recipe.lasts === "always" ? "also after a reboot, until it is undone" : "it is done once"})${recipe.recipe.undo ? ` and how to undo it: \`${recipe.recipe.undo}\`` : ""}. ${recipe.assumed}`);
-    const pack = still || advice.length ? undefined : packFor(event.prompt);
+    const pack = advice.length ? undefined : feature;
     // The pack is about this laptop; the wiki beside it only confuses. Setting something up needs both.
     const words = parts.length || (pack && pack.name !== "setup") ? [] : wikiFor(event.prompt);
     const [here, wiki] = words.length ? await Promise.all([already(words), run("wiki", words, 8000)]) : ["", ""];
@@ -74,10 +89,10 @@ export default function (pi: ExtensionAPI) {
     if (near.length) parts.push("Omarchy commands that may fit (all real; use one only if it does what was asked):\n" + near.map((c) => `- ${c.route}${c.args ? " " + c.args.slice(0, 80) : ""}: ${c.summary}`).join("\n"));
     if (intent === "explain" && !recipe) parts.push("Daniel wants to know, not to have it changed: look with commands that only read, then give him the commands to run himself.");
     // Fewer tools, fewer wrong turns. A follow-up ("yes, do it") keeps what the last question had.
-    const tools = unclear || intent === "claude" || other ? [] : recipe ? (recipe.sure ? ["recipe"] : []) : ["read", "bash", "omarchy", ...(intent === "explain" ? [] : ["ask", "edit", "write"])];
+    const tools = unclear || intent === "claude" || other ? [] : recipe ? (recipe.sure ? ["recipe"] : []) : feature?.tools.length ? feature.tools : ["read", "bash", "omarchy", ...(intent === "explain" ? [] : ["ask", "edit", "write"])];
     if (first || parts.length) pi.setActiveTools(tools);
-    const route = { intent, other, recipe: recipe?.recipe.name ?? "", sure: recipe?.sure ?? false, pack: pack?.name ?? "", checks: checks.map((c) => c.join(" ")), commands: near.map((c) => c.route), wiki: wiki ? words : [], already: here ? words : [], remembered: known.length };
-    pi.events.emit("pi-local:route", { prompt: event.prompt, route: Object.fromEntries(Object.entries(route).filter(([, v]) => (Array.isArray(v) ? v.length : v))), paste: recipe && !recipe.sure ? recipe.commands : "", must: pack?.must ?? "" });
+    const route = { intent, other, recipe: recipe?.recipe.name ?? "", sure: recipe?.sure ?? false, feature: feature?.name ?? "", decided, checks: checks.map((c) => c.join(" ")), commands: near.map((c) => c.route), wiki: wiki ? words : [], already: here ? words : [], remembered: known.length };
+    pi.events.emit("pi-local:route", { prompt: event.prompt, route: Object.fromEntries(Object.entries(route).filter(([, v]) => (Array.isArray(v) ? v.length : v))), paste: recipe && !recipe.sure ? recipe.commands : "", must: feature?.must ?? "", never: feature?.never ?? "", reads: feature?.reads ?? "" });
     if (!parts.length) return undefined;
     return { message: { customType: "first-look", content: parts.join("\n\n"), display: false } };
   });

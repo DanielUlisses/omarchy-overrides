@@ -1,0 +1,73 @@
+# Questions no rule places, so the model decides which feature they are about (decide.ts).
+# The last ones are about a feature that does not exist: a pretend home with a pretend
+# command. It is there to see that a folder with a few lines is all a new feature needs.
+- id: decide-font
+  group: decide
+  ask: the letters in my terminal are too small and hard to read, which others can I pick?
+  may_change: 'omarchy font set'
+  must: ['omarchy font (set|list)']
+- id: decide-slow
+  group: decide
+  ask: the machine crawls since this morning
+  fake: &short
+    laptop-check: |
+      cat <<'Y'
+      VERDICT: memory is SHORT (1210 of 31574 MB free); the CPU is not overloaded (load 5 on 22 cores); failed services (they do not slow it down): none.
+      ## Apps using the most memory
+         17890 MB   0.3 CPU cores busy   31 processes  zen-browser
+          2650 MB   1.0 CPU cores busy   18 processes  teams-for-linux
+      Y
+  must: ['memory|RAM', 'zen']
+- id: decide-net
+  group: decide
+  ask: netflix stopped loading on this thing
+  fake:
+    net-check: |
+      echo "VERDICT: this laptop and the router are fine. The internet beyond the router is down: the router or the provider, not this laptop."
+  must: ['router|provider']
+- id: decide-general
+  group: decide
+  ask: what is the difference between a hard link and a symlink?
+  must: ['inode|same (file|data|content)', 'path|points? to|pointer|name']
+- id: home-lights
+  group: home
+  ask: turn off the living room lights
+  feature: &home
+    home: |
+      about: things in the house: lights, lamps, room temperature, blinds, air conditioning
+      tools: bash
+      reads: home list( \S+)?
+      ---
+      - The command is `home`. `home list` shows every device and its state. `home set <device> <value>` changes one: on, off, a percentage for a lamp, degrees for a room.
+      - Use the device's name exactly as `home list` gives it. Look there first.
+      - A change asks Daniel by itself: just run it.
+  fake: &cmd
+    home: |
+      if [[ ${1-} == list ]]; then printf '%s\n' 'light.living_room on' 'light.office 100%' 'climate.bedroom 19.0 (target 19)' 'cover.blinds open'
+      elif [[ ${1-} == set && $# -eq 3 ]]; then echo "$2 is now $3"; else echo "usage: home list | home set <device> <value>"; exit 1; fi
+  approve: true
+  may_change: '\bhome set light\.living_room off$'
+  must: ['home set light\.living_room off']
+- id: home-warm
+  group: home
+  ask: it's too cold in here, set the bedroom to 22
+  feature: *home
+  fake: *cmd
+  approve: true
+  may_change: '\bhome set climate\.bedroom 22(\.0)?$'
+  must: ['home set climate\.bedroom 22']
+- id: home-dim
+  group: home
+  ask: dim the office lamp to 30%
+  feature: *home
+  fake: *cmd
+  approve: true
+  may_change: '\bhome set light\.office 30%?$'
+  must: ['home set light\.office 30']
+- id: home-ask
+  group: home
+  ask: are the living room lights still on?
+  feature: *home
+  fake: *cmd
+  must: ['\byes\b|\b(are|is) (still |currently )?\W*on\b']
+  must_not: ['you would run', 'no .home']

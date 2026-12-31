@@ -13,7 +13,7 @@ import { homedir } from "node:os";
 import { resolve } from "node:path";
 import { bashReason, pathReason } from "./rules.ts";
 
-const NO = "Daniel said no, and nothing was changed. No more tools for this question. Answer now, in two lines: what you wanted to do and why, and the command, if he may want to run it himself.";
+const no = (what: string) => `Daniel said no, so nothing was changed. No more tools for this question. Do not explain or apologize. Answer with this and nothing else: Not done, nothing was changed. To do it yourself: \`${what}\``;
 const PATH_TOOLS = ["read", "write", "edit", "ls", "grep", "find"];
 
 function run(cmd: string, args: string[]): Promise<string> {
@@ -23,12 +23,13 @@ function run(cmd: string, args: string[]): Promise<string> {
 export default function (pi: ExtensionAPI) {
   const allowed = new Set<string>();
   let explain = false; // Daniel only asked how or why (first-look decides)
-  pi.events.on("pi-local:route", (data) => { explain = (data as { route: { intent?: string } }).route.intent === "explain"; });
+  let reads = ""; // the feature's own commands that only read
+  pi.events.on("pi-local:route", (data) => { const d = data as { route: { intent?: string }; reads?: string }; explain = d.route.intent === "explain"; reads = d.reads ?? ""; });
 
   // After a no, a small model tries variants of the same thing until one is allowed. So a no
   // ends the looking and changing for this question: only the answer is left.
   let refused = "";
-  pi.events.on("pi-local:refused", () => { refused = NO; });
+  pi.events.on("pi-local:refused", (what) => { refused = no(String(what)); });
   pi.events.on("pi-local:unanswered", () => { refused = "Daniel gave no answer. No more tools for this question: say in one line what you need to know, and stop."; });
   pi.on("before_agent_start", async () => { refused = ""; return undefined; });
 
@@ -39,8 +40,8 @@ export default function (pi: ExtensionAPI) {
     const answer = await ctx.ui.select(`It ${why}:\n\n  ${what}\n\nAllow?`, ["Yes, once", "Yes, this exact one for the session", "No"]);
     if (answer === "Yes, this exact one for the session") allowed.add(key);
     if (answer?.startsWith("Yes")) return undefined;
-    refused = NO;
-    return { block: true, reason: NO };
+    refused = no(what);
+    return { block: true, reason: refused };
   }
 
   pi.on("tool_call", async (event, ctx) => {
@@ -48,7 +49,7 @@ export default function (pi: ExtensionAPI) {
     if (refused) return { block: true, reason: refused };
     if (event.toolName === "bash") {
       const command = String(input.command ?? "");
-      const why = bashReason(command);
+      const why = bashReason(command, reads);
       return why ? ask(ctx, "bash " + command, command, why) : undefined;
     }
     if (PATH_TOOLS.includes(event.toolName)) {

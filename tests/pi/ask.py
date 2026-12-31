@@ -111,6 +111,9 @@ def ask(q):
         tmp = Path(tmp)
         agent_folder(tmp / "agent")
         (tmp / "work").mkdir()
+        for name, body in (q.get("feature") or {}).items():  # one that is not there for real
+            (tmp / "agent/features" / name).mkdir()
+            (tmp / "agent/features" / name / "feature.md").write_text(body)
         (tmp / "fake").mkdir()
         for name, body in (q.get("fake") or {}).items():
             (tmp / "fake" / name).write_text("#!/bin/bash\n" + body)

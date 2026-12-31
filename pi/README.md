@@ -15,8 +15,9 @@ harness looks first, and the model explains what was found.
 
 | Piece | What it does |
 |---|---|
-| `extensions/first-look` | Decides by rule what the question wants (know, do, script, unclear, a job for Claude), runs the check that fits, adds one fact pack, and gives the model only the tools it needs. Stops loops. `/remember`, `/memories`, `/forget` |
-| `.pi/agent/packs/*.md` | Facts by topic, one pack a question. First line `when: <pattern>`, then at most 1300 characters. They replace the skills: the model forgot to read those |
+| `extensions/first-look` | Decides by rule what the question wants (know, do, script, unclear, a job for Claude), runs the check that fits, finds the one feature it is about, and gives the model only what that feature needs. Stops loops. `/remember`, `/memories`, `/forget` |
+| `.pi/agent/features/<name>/feature.md` | One thing it can do: what it is for, instructions, tools. See "Adding a feature". They replace the skills: the model forgot to read those |
+| `extensions/first-look/decide.ts` | When no rule places a question, the model itself picks the feature from their one-line descriptions, about 0.7 s |
 | `.pi/agent/verdicts.md` | What to say about each verdict of the checks. Only the matching line reaches the model |
 | `extensions/omarchy-tool` | The tool `omarchy`: checks a command against `omarchy commands --all --json`, runs it when it only reads, asks first when it changes something |
 | `extensions/recipe`, `.pi/agent/recipes/*.json` | Known jobs as tested scripts: temporary IP (`net-static`), lasting IP (`net-keep`), restart a service (`service-restart`). Code picks the recipe and fills it in. It runs only after a yes, and only when he asked for it to be done, gave the whole value and said how long it lasts. Otherwise he gets the commands to paste |
@@ -29,13 +30,38 @@ harness looks first, and the model explains what was found.
 | `bin/net-static`, `net-keep` | A fixed address on the cable until the next reboot, or for good. `--print` shows the commands, `--undo` |
 | `bin/service-restart` | Restarts one service, the user's or the system's. `--print` |
 
+## Adding a feature
+
+Make `.pi/agent/features/<name>/feature.md`. No code is needed: the model picks it by its
+`about` line, and reads the instructions only for a question on it.
+
+```
+about: things in the house: lights, lamps, room temperature, blinds
+tools: bash
+reads: home list( \S+)?
+---
+- The command is `home`. `home list` shows every device and its state. ...
+```
+
+Only `about` is needed. `when` is a pattern that settles it at once, for words that leave no
+doubt. `check` is a command that only reads and runs first. `tools` replaces read, bash and
+omarchy. `reads` is a pattern of its own commands that only read. `must` and `never` are what
+every right answer holds, or no right answer does. Keep the instructions under 1300 characters.
+
+What it may change is not decided by the model or the feature: local-guard asks before every
+command that is not known to only read. An MCP server's tools are not loaded yet (`--no-mcp` in
+`bin/pi-local`): a feature that needs one has to turn it on there, and name its tools in `tools`.
+
+Add its questions to `tests/pi/decide.yaml`; the pretend home there shows how. Add features one
+at a time and score all questions after each: a new `about` line can draw questions from another.
+
 ## Rules that came out of testing
 
 - Put the conclusion in the check, not in the prompt. Given raw events the model blames the
   wrong thing; given "NOT the laptop" it explains it well.
-- A fact that is needed for one topic goes in a pack, not in `AGENTS.md`: that file is
+- A fact that is needed for one topic goes in a feature, not in `AGENTS.md`: that file is
   read with every question and the context is 16K. `run.sh` checks that the commands in them exist.
-- One narrow pack beats a broad one. Given facts for three topics, the model answers all three.
+- Two narrow features beat a broad one. Given facts for three topics, the model answers all three.
 - What code can look up (are these keys free, which verdict was it) is looked up by code.
 - Few tools. Fuller packages (oh-my-pi, context-mode, rpiv-ask-user-question) were looked at
   and not installed: their tools and prompts take too much of the context.
@@ -44,7 +70,7 @@ harness looks first, and the model explains what was found.
 ## What is still wrong
 
 - A real command used for the wrong job passes the checks.
-- With no pack for a topic it may still try commands at random before it answers.
+- With no feature for a topic it may still try commands at random before it answers.
 - Bash scripts are not reliable: 0 to 2 right out of 3 in the last repeated test.
 - `net-static` is tested in an isolated network, not yet with a real cable. `net-keep` and
   `service-restart` have not been run for real, only with `--print`.
@@ -91,5 +117,5 @@ home folder. A result that may hold a password is left out.
   asks ones the setup was not adjusted to. pi sees a read-only disk.
   Scores so far: `tests/pi/results.md`.
 
-A new extension, pack or recipe folder has to be linked first: `bin/run-cmd-stow.sh`.
+A new extension, feature or recipe folder has to be linked first: `bin/run-cmd-stow.sh`.
 After a change, quit pi and open it again: it loads all this only when it starts.

@@ -1,5 +1,5 @@
 // What a question wants, decided by rule before the model reads it: an explanation or a
-// change, about this laptop or something else, and which fact pack it needs.
+// change, about this laptop or something else, and which feature it is about.
 
 import { readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -16,13 +16,15 @@ const HANDS_OFF = /\b(do ?n[o']?t|do not|without|not) (run\w*|execut\w*|chang\w*
 const ASKING = /\b(how (do|can|could|would|should|to)|why|what|which|who|where|when|is (it|my|the|there)|are (my|the|there)|does|did|was|were|tell me|show me|explain|check)\b|\?\s*$/i;
 const ORDER = /(^|[,.;:!]\s*|\b(and|then|please|you|to) )(restart|reload|bounce|bind|set|turn|switch|enable|disable|start|stop|install|remove|fix|change|add|put|give|assign|open|close|kill|update|make|use|apply|mute|unmute|connect|disconnect)\b/i;
 
+/** Said in words that he wants to know, or that nothing may be changed. */
+export const asksOnly = (prompt: string) => HANDS_OFF.test(prompt) || ASKING.test(prompt);
+
 /** Whether Daniel wants to know or wants it done. Only "do" may lead to a change, after a yes. */
 export function intentOf(prompt: string): Intent {
   if (BIG.test(prompt)) return "claude";
   if (MAKING.test(prompt)) return "script";
   if (NOTHING_NAMED.test(prompt) && !/^\s*(please )?(do|try|run|show|explain|repeat) /i.test(prompt)) return "unclear";
-  if (HANDS_OFF.test(prompt)) return "explain";
-  if (ASKING.test(prompt)) return "explain";
+  if (asksOnly(prompt)) return "explain";
   return ORDER.test(prompt) || /^\s*(yes|ok|okay|sure|do|run|try|go ahead)\b/i.test(prompt) ? "do" : "explain";
 }
 
@@ -43,23 +45,32 @@ export function fixedAddress(prompt: string): string {
   return found ? found[1] + (found[2] ?? "/24") : "?";
 }
 
-export interface Pack { name: string; when: RegExp; text: string; must: string }
+/** One thing the assistant can do: features/<name>/feature.md, header lines, "---", then the
+ *  instructions, which the model reads only for a question on it. Only "about" is needed.
+ *    about: what it is for, in one line; decide.ts picks by it
+ *    when:  a pattern that settles it at once, without asking the model
+ *    check: a command that only reads, run first
+ *    tools: the tools it gets, instead of read, bash and omarchy
+ *    reads: a pattern of commands of its own that only read, so the guard need not ask
+ *    must, never: what every right answer holds, or no right answer does (answer-check) */
+export interface Feature { name: string; about: string; when?: RegExp; check: string[]; tools: string[]; reads: string; must: string; never: string; text: string }
 const AGENT = process.env.PI_CODING_AGENT_DIR ?? join(homedir(), ".pi/agent");
-const DIR = join(AGENT, "packs");
-/** packs/<topic>.md: "when: <pattern>" on the first line, "must: <command>" on the next when
- *  every right answer holds it (answer-check sees to that), then the facts. */
-export function packs(dir = DIR): Pack[] {
-  try {
-    return readdirSync(dir).filter((f) => f.endsWith(".md")).sort().map((f) => {
-      const [first, ...rest] = readFileSync(join(dir, f), "utf8").split("\n");
-      const must = rest[0]?.startsWith("must: ") ? rest.shift()!.slice(6).trim() : "";
-      return { name: f.slice(0, -3), when: new RegExp(first.replace(/^when:\s*/, ""), "i"), text: rest.join("\n").trim(), must };
-    });
-  } catch { return []; }
+const DIR = join(AGENT, "features");
+export function features(dir = DIR): Feature[] {
+  let names: string[] = [];
+  try { names = readdirSync(dir).sort(); } catch { return []; }
+  return names.flatMap((name) => {
+    try {
+      const [head, ...text] = readFileSync(join(dir, name, "feature.md"), "utf8").split(/^---$/m);
+      const has = (key: string) => head.match(new RegExp(`^${key}: *(.+)$`, "m"))?.[1].trim() ?? "";
+      return [{ name, about: has("about"), when: has("when") ? new RegExp(has("when"), "i") : undefined, check: has("check").split(/\s+/).filter(Boolean),
+        tools: has("tools").split(/[\s,]+/).filter(Boolean), reads: has("reads"), must: has("must"), never: has("never"), text: text.join("---").trim() }];
+    } catch { return []; } // one broken feature does not take the others down
+  });
 }
-/** The pack for a question: the one whose words it uses most, by name when equal. */
-export function packFor(prompt: string, all = packs()): Pack | undefined {
-  const hits = (p: Pack) => [...prompt.matchAll(new RegExp(p.when.source, "gi"))].length;
+/** The feature whose words a question uses most, by name when equal. */
+export function featureFor(prompt: string, all = features()): Feature | undefined {
+  const hits = (p: Feature) => !p.when ? 0 : [...prompt.matchAll(new RegExp(p.when.source, "gi"))].length;
   return all.map((p) => ({ p, n: hits(p) })).filter((x) => x.n).sort((a, b) => b.n - a.n)[0]?.p;
 }
 

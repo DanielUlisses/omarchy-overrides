@@ -3,7 +3,7 @@
 # terminal parked on special:pi, floating across the top of the screen. First press
 # starts it, later presses show and hide it; quitting pi drops to a shell so the window
 # survives. Same shape as bin/omarchy-secretary, whose header explains fit(). Its model
-# and options are in bin/pi-local, its instructions, fact packs and guard in pi/.pi/agent. Placement rule:
+# and options are in bin/pi-local, its instructions, features and guard in pi/.pi/agent. Placement rule:
 # overrides/omarchy-overrides.lua.
 set -u
 WORK="$HOME/scratch/pi" # as in bin/pi-local

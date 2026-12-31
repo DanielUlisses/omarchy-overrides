@@ -14,7 +14,7 @@ set -u
 WORK="${PI_LOCAL_WORK:-$HOME/scratch/pi}" # where its scripts land; it may write here without asking
 MODEL="${PI_LOCAL_MODEL:-ollama/qwen3.5-text:4b}"
 
-# No skills: a small model forgets to read them, so first-look picks a fact pack instead, and
+# No skills: a small model forgets to read them, so first-look picks a feature instead, and
 # the tools that fit the question out of these.
 flags=(--model "$MODEL" --thinking off --no-mcp --tools "read,bash,edit,write,ask,omarchy,recipe" --no-skills)
 if [[ ${1-} == rpc ]]; then shift; flags+=(--mode rpc); fi

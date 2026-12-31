@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { adviceFor, intentOf, keysIn, otherMachine, packFor, packs } from "../../pi/.pi/agent/extensions/first-look/route.ts";
+import { adviceFor, intentOf, keysIn, otherMachine, featureFor, features } from "../../pi/.pi/agent/extensions/first-look/route.ts";
 import { duration, follow, match, recipes } from "../../pi/.pi/agent/extensions/recipe/recipes.ts";
 import { problems } from "../../pi/.pi/agent/extensions/answer-check/check.ts";
 import { readFileSync } from "node:fs";
@@ -44,8 +44,8 @@ for (const [q, w] of [
   ["toggle bar show", "wrong"], ["theme set", "wrong"], ["restart shell now", "wrong"], ["theme apply nord", "wrong"], ["toggle nightlight --warm", "wrong"], ["frob", "wrong"], ["restart shell; rm -rf x", "wrong"], ["theme set $(id)", "wrong"],
 ] as const) is(q, c(q), w);
 
-const every = packs(agent + "/packs");
-for (const [q, w] of [["I want SUPER+F8 to open btop", "keys"], ["the top bar disappeared, how do I get it back?", "shell"], ["my dock is gone", "shell"], ["Restart the audio service", "audio"], ["my headset has no sound", "audio"], ["the screen is too blue at night", "nightlight"], ["which fonts can I use", "font"], ["restart the voxtype service", "services"], ["what did we decide in the last meeting", "meetings"], ["what tickets do I have", "secretary"], ["is dev-foo up", "devboxes"], ["what is 2+2", undefined], ["is there a bar near here", undefined]] as const) is(q, packFor(q, every)?.name, w);
+const every = features(agent + "/features");
+for (const [q, w] of [["I want SUPER+F8 to open btop", "keys"], ["the top bar disappeared, how do I get it back?", "shell"], ["my dock is gone", "shell"], ["Restart the audio service", "audio"], ["my headset has no sound", "audio"], ["the screen is too blue at night", "nightlight"], ["which fonts can I use", "font"], ["restart the voxtype service", "services"], ["what did we decide in the last meeting", "meetings"], ["what tickets do I have", "secretary"], ["is dev-foo up", "devboxes"], ["what is 2+2", undefined], ["is there a bar near here", undefined]] as const) is(q, featureFor(q, every)?.name, w);
 const say = (v: string) => adviceFor(`$ net-check\nVERDICT: ${v}\n  more`, agent + "/verdicts.md");
 is("verdict", say("the microphone (X) is MUTED on this laptop. Unmute: pactl set-source-mute @DEFAULT_SOURCE@ 0")[0]?.endsWith("`pactl set-source-mute @DEFAULT_SOURCE@ 0`"), true);
 is("verdict, router", say("connected on wlan0, but the router (192.168.1.1) does not answer. Reconnect, or the router is the problem.")[0]?.includes("192.168.1.1"), true);
@@ -57,6 +57,7 @@ is("taken", keysIn("put it on super + f9", binds).slice(0, 38), "SUPER + F9 is i
 is("taken, no name", keysIn("bind SUPER SHIFT B or SUPER+SHIFT+B", binds).includes("in use now: exec x"), true);
 is("no keys", keysIn("how do I add a shortcut", binds), "");
 // What we tell the model has to be true on this laptop too. (<name> stands for a value.)
-for (const [name, text] of [...every.map((p) => [p.name, p.text]), ["verdicts", readFileSync(agent + "/verdicts.md", "utf8")], ["AGENTS", readFileSync(agent + "/AGENTS.md", "utf8")]]) for (const x of problems(text.replace(/ "?<\w+>"?/g, ""))) if (!/`(apt|dnf|yum)/.test(x)) { bad++; console.log("NOT TRUE in", name, x); }
+for (const [name, text] of [...every.map((p) => [p.name, p.text + (p.must && `\n\`${p.must}\``)]), ["verdicts", readFileSync(agent + "/verdicts.md", "utf8")], ["AGENTS", readFileSync(agent + "/AGENTS.md", "utf8")]]) for (const x of problems(text.replace(/ "?<\w+>"?/g, ""))) if (!/`(apt|dnf|yum)/.test(x)) { bad++; console.log("NOT TRUE in", name, x); }
+for (const p of every) if (!p.about) { bad++; console.log("NO about LINE:", p.name); }
 for (const p of every) if (p.text.length > 1300) { bad++; console.log("TOO LONG for a small context:", p.name, p.text.length); }
 console.log(bad ? bad + " wrong" : "route, recipes and omarchy tool ok"); process.exit(bad ? 1 : 0);

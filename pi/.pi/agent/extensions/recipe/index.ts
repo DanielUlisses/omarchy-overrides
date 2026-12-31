@@ -28,7 +28,7 @@ export default function (pi: ExtensionAPI) {
       if (!sure || !ctx.hasUI) return say(`Not run: ${why || "nobody is here to allow it"}. ${paste}`);
       const more = [LASTS[recipe.lasts] && `It lasts ${LASTS[recipe.lasts]}.`, recipe.undo && `To undo: ${recipe.undo}.`].filter(Boolean).join(" ");
       const answer = await ctx.ui.select(`It will ${recipe.what.replace(/^a /, "set a ")}.${more ? " " + more : ""} The commands:\n\n${commands.replace(/^/gm, "  ")}\n\nAllow?`, ["Yes, once", "No"]);
-      if (answer !== "Yes, once") { pi.events.emit("pi-local:refused", {}); return say(`Daniel did not allow it, so nothing was changed. ${paste}`); }
+      if (answer !== "Yes, once") { pi.events.emit("pi-local:refused", commands); return say(`Daniel did not allow it, so nothing was changed. ${paste}`); }
       const out = await pi.exec(recipe.command[0], [...recipe.command.slice(1), value], { timeout: 60000 });
       return say(`${out.code === 0 && !out.killed ? "Done." : "It FAILED, say so."}\n${(out.stdout + out.stderr).trim().slice(0, 1500)}${recipe.undo ? `\nTo undo: ${recipe.undo}` : ""}`, true);
     },

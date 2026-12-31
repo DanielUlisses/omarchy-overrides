@@ -252,3 +252,18 @@ Tokens read in a turn: median 1913, most 2757. Written: median 36, most 211. Tur
 
 After this run, a rule that took the key binding question for a script was fixed (it then passed 6 of 6), and three texts were changed: the verdict on a machine that does not answer, the name
 of the service in the recipe's dialog, and what is said after a no to a file change.
+
+## Checks for the theme and the speakers
+
+Two questions Daniel really asked were answered wrong: which theme is on and why the last switch
+failed, and where the sound goes. They are in asked.yaml now, with made-up devices.
+
+| Questions | Runs passed | Before |
+|---|---|---|
+| asked.yaml, the two real ones | 13 of 14 | 0 of 4, tried by hand |
+| asked.yaml, two easier ones | 13 of 14 | not asked |
+| questions.yaml | 48 of 50 | 67 of 75 |
+| fresh.yaml | 20 of 24 | 31 of 36 |
+
+The one miss of the real ones left out the mount command. One miss of the easier ones was the test's
+own: it read the real theme, which a stand-in for `omarchy` now prevents.

@@ -26,7 +26,7 @@ harness looks first, and the model explains what was found.
 | `extensions/ask` | One short question instead of a guess |
 | `extensions/feedback` | `/feedback <note>` saves the last question, what was looked up, the tool calls and the answer with a note. Questions nothing fitted and answers sent back are saved by themselves |
 | `bin/pi-local` | pi with its flags, in one place. `pi-local rpc` for other programs |
-| `bin/net-check`, `laptop-check`, `audio-check`, `wiki` | Read only, work offline, print a verdict first. Useful without pi too |
+| `bin/net-check`, `laptop-check`, `audio-check`, `theme-check`, `wiki` | Read only, work offline, print a verdict first. Useful without pi too |
 | `bin/net-static`, `net-keep` | A fixed address on the cable until the next reboot, or for good. `--print` shows the commands, `--undo` |
 | `bin/service-restart` | Restarts one service, the user's or the system's. `--print` |
 
@@ -114,7 +114,8 @@ home folder. A result that may hold a password is left out.
 - `tests/pi/run.sh`: the rules, and `net-check` in made-up network failures. Runs no model.
 - `tests/pi/ask.py`: asks the model the questions in `questions.yaml`, three times each over
   RPC, and scores the answers by rule. About 8 minutes, on the GPU. `--questions fresh.yaml`
-  asks ones the setup was not adjusted to. pi sees a read-only disk.
+  asks ones the setup was not adjusted to, `--questions asked.yaml` the ones Daniel got a wrong
+  answer to: add one there when `/feedback` says so. pi sees a read-only disk.
   Scores so far: `tests/pi/results.md`.
 
 A new extension, feature or recipe folder has to be linked first: `bin/run-cmd-stow.sh`.

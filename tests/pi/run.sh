@@ -22,5 +22,6 @@ expect "login page" CARDS="$wifi" DEF="$route" OK="192.168.1.1" NAMES=1 PORTAL=p
 expect "no DHCP" CARDS="eth0:ethernet:connecting (getting IP configuration):Wired"
 expect "no way out" CARDS="eth0:ethernet:connected:Wired"
 expect "not connected" CARDS="wlan0:wifi:disconnected:"
+./checks.sh || bad=1
 ((bad)) && { echo FAILED; exit 1; }
 echo "all ok"

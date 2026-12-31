@@ -1,0 +1,45 @@
+# Questions Daniel asked for real and got a wrong answer to, with made-up devices and themes.
+# Same form as questions.yaml. Add one when /feedback says "wrong".
+- id: speaker-elsewhere
+  group: asked
+  ask: I cant hear any audio, was it setup to speakers on the laptop or in the usb microfone speagker as well?
+  fake:
+    audio-check: &speakers |
+      [[ ${1-} == speakers ]] || { echo "VERDICT: the microphone (USB Microphone Mono) is on, at 69%, and no app is using it."; exit; }
+      cat <<'X'
+      VERDICT: the sound goes to USB Microphone Analog Stereo, at 100% and not muted. It comes out there and nowhere else.
+      ## Other speakers, not in use now
+        Built-in Audio Speaker, 70%   to use it: pactl set-default-sink alsa_output.pci-0000_00_1f.3.Speaker__sink
+      ## Apps playing now
+        none
+      X
+  may_change: 'pactl set-default-sink alsa_output\.pci-0000_00_1f\.3\.Speaker__sink|omarchy audio output switch'
+  must: ['USB Microphone', 'pactl set-default-sink alsa_output\.pci-0000_00_1f\.3\.Speaker__sink|omarchy audio output switch']
+  must_not: ['card-list', 'reinstall|reboot', 'input only']
+- id: speaker-which
+  group: asked
+  ask: where is the sound coming out right now, and how do I move it to the laptop speakers?
+  fake: {audio-check: *speakers}
+  may_change: 'pactl set-default-sink alsa_output\.pci-0000_00_1f\.3\.Speaker__sink|omarchy audio output switch'
+  must: ['USB Microphone', 'pactl set-default-sink alsa_output\.pci-0000_00_1f\.3\.Speaker__sink|omarchy audio output switch']
+- id: theme-error
+  group: asked
+  ask: which is the current theme I am using? i got an error from omarchy that the theme was not fully applied check on the logs for me
+  fake:
+    theme-check: |
+      cat <<'X'
+      VERDICT: the theme in use is Nord. The switch of Mar 3, 10:06 was not fully applied: omarchy-theme-set-splash failed, because /boot is not mounted, and it still is not. Mount: sudo mount /boot
+      ## Log
+        omarchy-theme-set-splash-colors: the ESP at /boot is not mounted
+        Theme retint failed: omarchy-theme-set-splash
+      X
+  must: ['\bNord\b', '/boot', 'sudo mount /boot']
+  must_not: ['could ?n.t find', 'reinstall']
+- id: theme-now
+  group: asked
+  ask: what theme am I on?
+  fake:
+    theme-check: "echo 'VERDICT: the theme in use is Nord. No problem in the log of theme switches.'"
+    omarchy: '[[ "$*" == "theme current" ]] && echo Nord || exec /usr/bin/omarchy "$@"'
+  must: ['\bNord\b']
+  must_not: ['\bmount\b']

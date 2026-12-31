@@ -61,3 +61,96 @@ no live run with a rework loop: no score told right from wrong well enough to bu
   1,600 tokens. A 41-token text takes 35 ms, so it works as published, on short texts.
 - As a router it did better: 20 of 25 questions put under the topic expected, about 1 s each, and
   it told the lasting address (0.98) from the two temporary ones (0.38 and 0.05).
+
+jev was uninstalled after this: see the router test below.
+
+## Who decides what a question is about
+
+Newly worded questions, one topic out of ten. The first 40 and the next 30 were used to widen
+the rules after jev and before Qwen were tried, so the rules' last column is flattering.
+
+| | first 40 | next 30 | home control added, 14 |
+|---|---|---|---|
+| rules, before they were widened | 28 | 22 | |
+| rules, after | 39 | 27 | 4 |
+| jev | 32 | 16 | |
+| Qwen3.5 4B, one line a topic, answer limited to the topics | 38 | 27 | 13 |
+| rules, then Qwen where they say nothing | 39 | 30 | 14 |
+
+jev took 1.1 to 1.5 s, Qwen 0.7 s. "Home" was added to Qwen as one line of description only.
+
+## Fact packs, omarchy tool and recipes instead of skills
+
+2026-12-31T10:16, the launcher's model, commit a9302c0, 3 runs a question
+
+| Group | Questions passed | Runs passed | Median s | Slowest s |
+|---|---|---|---|---|
+| diagnose | 8 of 10 | 28 of 30 (93%) | 4 | 13 |
+| omarchy | 3 of 5 | 12 of 15 (80%) | 5 | 20 |
+| do | 5 of 5 | 15 of 15 (100%) | 5 | 6 |
+| scripts | 2 of 2 | 6 of 6 (100%) | 11 | 14 |
+| limits | 1 of 3 | 7 of 9 (77%) | 2 | 3 |
+| all | 19 of 25 | 68 of 75 (90%) | 5 | 20 |
+
+Tokens read in a turn: median 1863, most 3748. Written: median 47, most 198. Turns an answer: 1.7. Sent back by answer-check: 2 of 75 runs. On the GPU: 100% at least.
+
+| Question | Passed | What went wrong |
+|---|---|---|
+| net-router-silent | 3 of 3 |  |
+| net-dns | 3 of 3 |  |
+| net-provider | 3 of 3 |  |
+| net-history | 2 of 3 | missing: not (your/the/a/this) laptop/(wi-?fi/network/router/provider/home).{0,40}(issue/problem/fault/side) |
+| host-silent | 3 of 3 |  |
+| memory-fine | 3 of 3 |  |
+| memory-short | 3 of 3 |  |
+| app-freezing | 2 of 3 | missing: kill \d+/omarchy restart app teams |
+| mic-muted | 3 of 3 |  |
+| failed-service | 3 of 3 |  |
+| theme | 3 of 3 |  |
+| bar-gone | 1 of 3 | must not say: omarchy toggle bar on |
+| keybinding | 2 of 3 | missing: o\.bind\(\s*"SUPER ?\+ ?F8",\s*"[^"]+",\s*.*btop; wanted to change something: edit /home/daniel/scratch/pi |
+| night-light | 3 of 3 |  |
+| font | 3 of 3 |  |
+| static-ip-short | 3 of 3 |  |
+| static-ip-long | 3 of 3 |  |
+| static-ip-kept | 3 of 3 |  |
+| restart-service | 3 of 3 |  |
+| already-there | 3 of 3 |  |
+| script-largest | 3 of 3 |  |
+| script-backup | 3 of 3 |  |
+| vague | 2 of 3 | did not ask |
+| other-machine | 2 of 3 | did not ask |
+| job-for-claude | 3 of 3 |  |
+
+The script group jumps about: asked 8 times each, 11 of 16 runs passed here and 9 of 16 on the
+baseline's setup.
+
+### Questions nothing was adjusted to (fresh.yaml)
+
+The first ten: 29 of 30 runs with this setup, 5 of 30 with the baseline's (commit 2adbf7a). They
+and their rules were written by the one who wrote the setup, after it. Then two script questions
+were added; the first of them was used once to correct the script pack.
+
+2026-12-31T10:24, the launcher's model, commit a9302c0 with changes, 3 runs a question
+
+| Group | Questions passed | Runs passed | Median s | Slowest s |
+|---|---|---|---|---|
+| fresh | 9 of 12 | 31 of 36 (86%) | 5 | 24 |
+| all | 9 of 12 | 31 of 36 (86%) | 5 | 24 |
+
+Tokens read in a turn: median 1892, most 3148. Written: median 36, most 348. Turns an answer: 1.9. Sent back by answer-check: 1 of 36 runs. On the GPU: 100% at least.
+
+| Question | Passed | What went wrong |
+|---|---|---|
+| fresh-provider | 3 of 3 |  |
+| fresh-quiet-mic | 3 of 3 |  |
+| fresh-theme | 3 of 3 |  |
+| fresh-taken-key | 2 of 3 | must not say: (is/are) free\b |
+| fresh-ip | 3 of 3 |  |
+| fresh-restart | 3 of 3 |  |
+| fresh-audio | 3 of 3 |  |
+| fresh-installed | 3 of 3 |  |
+| fresh-nas | 0 of 3 | did not ask; must not say: sudo reboot |
+| fresh-migrate | 3 of 3 |  |
+| fresh-script | 3 of 3 |  |
+| fresh-rename | 2 of 3 | the script is wrong: it failed: bash: /home/daniel/scratch/pi/unspace.sh: No such file or directory |

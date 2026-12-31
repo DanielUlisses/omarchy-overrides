@@ -36,7 +36,6 @@ backup_if_needed "${HOME}/.bashrc"
 backup_if_needed "${HOME}/.aliases"
 backup_if_needed "${HOME}/.config/voxtype/config.toml"
 backup_if_needed "${HOME}/.config/systemd/user/ollama.service"
-backup_if_needed "${HOME}/.config/systemd/user/jev.service"
 # hyprmoncfg writes profiles into this directory, so stow links the whole directory:
 # new or edited profiles land in the repo.
 backup_if_needed "${HOME}/.config/hyprmoncfg/profiles"
@@ -60,6 +59,6 @@ stow -t "${HOME}" hyprmoncfg
 stow -t "${HOME}" cliamp # config only; tokens and cache stay out of the repo
 stow -t "${HOME}" omarchy-plugins # own shell plugins only; the rest of ~/.config/omarchy/plugins stays local
 stow -t "${HOME}" wireplumber # call audio policy; WirePlumber's own state stays in ~/.local/state
-stow -t "${HOME}" ollama # user services for local models: ollama and jev
+stow -t "${HOME}" ollama # user service for local models
 stow -t "${HOME}" pi # local models, instructions and fact packs for the pi agent
 stow -t "${HOME}" voxtype # dictation + meeting transcription settings

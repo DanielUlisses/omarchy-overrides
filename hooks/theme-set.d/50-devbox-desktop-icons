@@ -1,0 +1,4 @@
+#!/bin/bash
+# Redraw the devbox Claude icons (Claude icon + letter badge) over the theme's freshly
+# redrawn Claude icon. Installed by installations/setup-devbox-desktop.sh.
+exec "$HOME/.omarchy-overrides/installations/setup-devbox-desktop.sh" --icons

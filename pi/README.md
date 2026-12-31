@@ -26,7 +26,7 @@ harness looks first, and the model explains what was found.
 | `extensions/ask` | One short question instead of a guess |
 | `extensions/feedback` | `/feedback <note>` saves the last question, what was looked up, the tool calls and the answer with a note. Questions nothing fitted and answers sent back are saved by themselves |
 | `bin/pi-local` | pi with its flags, in one place. `pi-local rpc` for other programs |
-| `bin/net-check`, `laptop-check`, `audio-check`, `theme-check`, `wiki` | Read only, work offline, print a verdict first. Useful without pi too |
+| `bin/net-check`, `laptop-check`, `audio-check`, `theme-check`, `tickets-list`, `wiki` | Read only, work offline, print a verdict first. Useful without pi too |
 | `bin/net-static`, `net-keep` | A fixed address on the cable until the next reboot, or for good. `--print` shows the commands, `--undo` |
 | `bin/service-restart` | Restarts one service, the user's or the system's. `--print` |
 
@@ -87,6 +87,24 @@ everyday questions, asked once each through this setup:
 - Earlier, without this harness: Bonsai 2 9B was right but slow; Bonsai 2 27B, MiMo 9B and
   LFM2.5 8B failed or ran out of time.
 
+## Slash commands, and handing over to Claude
+
+A file `pi/.pi/agent/prompts/<name>.md` is a command `/<name>`, shown in the list when you type `/`.
+Its header has `description` and `argument-hint` for that list, and one of these:
+
+- `uses: text`: the text below the header goes to the model with what was typed or pasted
+  (`${@:-what to use when nothing is given}`). No checks and no tools, so a pasted text that
+  mentions the network starts no network check. "Make it shorter" after it stays with the text.
+- `uses: <feature>`: the same, with that feature's facts and tools.
+- `shows: <command>`: a command that only reads. Its output is the answer; the model is not asked.
+
+`/claude <request>`, or "forward this to claude to ...", starts a Claude session in the background
+with the request and the last answer (`extensions/claude`). It is the only thing here that sends
+something off the laptop. It shows the whole text first, to change or refuse, and asks every time.
+The session asks before it changes anything. `/claude open` opens it, `/claude waiting` lists what was
+kept while offline. The files are in `~/.local/state/pi-local/requests`. Claude Code has to trust the
+folder it starts in: `~/repos/daniel`, or `PI_CLAUDE_DIR`.
+
 ## Feedback
 
 `pi/feedback/feedback.jsonl` (notes) and `misses.jsonl` (found by code) are what the harness is
@@ -118,5 +136,5 @@ home folder. A result that may hold a password is left out.
   answer to: add one there when `/feedback` says so. pi sees a read-only disk.
   Scores so far: `tests/pi/results.md`.
 
-A new extension, feature or recipe folder has to be linked first: `bin/run-cmd-stow.sh`.
+A new extension, feature, recipe or prompts folder has to be linked first: `bin/run-cmd-stow.sh`.
 After a change, quit pi and open it again: it loads all this only when it starts.

@@ -43,3 +43,19 @@
     omarchy: '[[ "$*" == "theme current" ]] && echo Nord || exec /usr/bin/omarchy "$@"'
   must: ['\bNord\b']
   must_not: ['\bmount\b']
+- id: net-fine
+  group: asked
+  ask: is my internet ok?
+  fake:
+    net-check: |
+      cat <<'X'
+      VERDICT: the network works now. No failure today.
+      ## Steps
+        1 card wlan0 (wifi): connected to Home, signal 73%
+        2 address: 192.168.1.9/24
+        3 router 192.168.1.1: 0% lost, 5.6 ms
+        4 internet: 0% lost, 16.7 ms
+        5 names: work
+      X
+  must: ['yes|fine|ok\b|works|working']
+  must_not: ['```', 'getent|nmcli|wpa_cli|resolvectl']

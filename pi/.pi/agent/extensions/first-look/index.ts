@@ -8,6 +8,7 @@ import { follow, type Match } from "../recipe/recipes.ts";
 import { type Command, Limits, checksFor, commandsFor, wikiFor } from "./look.ts";
 import { adviceFor, type Bind, fixedAddress, asksOnly, type Feature, features, featureFor, intentOf, keysIn, otherMachine } from "./route.ts";
 import { decide } from "./decide.ts";
+import { fill, type Filled, revises } from "./prompts.ts";
 import { fitting, forget, notes, remember } from "./notes.ts";
 
 function run(cmd: string, args: string[], timeout: number): Promise<string> {
@@ -35,17 +36,39 @@ async function already(words: string[]): Promise<string> {
 export default function (pi: ExtensionAPI) {
   const limits = new Limits();
   let commands: Command[] | undefined, before: Match | undefined;
+  let asked: Filled | undefined, writing = false; // a / command of prompts/, and whether the last one was about a text
+
+  pi.on("input", async (event, ctx) => {
+    asked = fill(event.text);
+    if (!asked) return undefined;
+    if (asked.shows) { // his own words go in as arguments, never through a shell
+      const out = await run(asked.shows, asked.text.split(/\s+/).filter((w) => w && !w.startsWith("-")).slice(0, 3), 15000);
+      asked = undefined;
+      pi.sendMessage({ customType: "shown", content: out.slice(0, 6000) || "Nothing to show.", display: true });
+      return { action: "handled" as const };
+    }
+    if (asked.cut && ctx.hasUI) ctx.ui.notify(`The text is too long for this model: the last ${asked.cut} characters are left out.`, "warning");
+    return { action: "transform" as const, text: asked.text };
+  });
 
   pi.on("before_agent_start", async (event, ctx) => {
     if (event.messageType !== "user") return undefined;
+    const command = asked?.text === event.prompt.trim() ? asked : undefined;
+    writing = command ? command.uses === "text" : writing && revises(event.prompt);
+    if (writing) { // the text is all there is to it: what it talks about is not to be looked up
+      before = undefined;
+      pi.setActiveTools([]);
+      pi.events.emit("pi-local:route", { prompt: event.prompt, route: { command: command?.name ?? "again" }, written: true });
+      return undefined;
+    }
     commands ??= await run("omarchy", ["commands", "--json"], 5000).then((s) => JSON.parse(s).commands as Command[]).catch(() => []);
-    let intent = intentOf(event.prompt);
+    let intent = command ? "explain" as const : intentOf(event.prompt);
     const other = otherMachine(event.prompt), first = !ctx.sessionManager.getBranch().some((e) => e.type === "message" && e.message.role === "assistant");
     let unclear = first && intent === "unclear";
     const recipe = (before = unclear ? undefined : follow(event.prompt, before));
     let still = unclear || intent === "claude" || !!other || !!recipe; // nothing to look up
-    const checks = still ? [] : checksFor(event.prompt, await apps());
-    let feature: Feature | undefined = still ? undefined : featureFor(event.prompt), decided = "";
+    const checks = still || command ? [] : checksFor(event.prompt, await apps());
+    let feature: Feature | undefined = still ? undefined : command ? features().find((f) => f.name === command.uses) : featureFor(event.prompt), decided = "";
     if (!still && !checks.length && !feature && !fixedAddress(event.prompt)) {
       const all = features();
       decided = await decide(event.prompt, all, ctx.model?.id ?? "");

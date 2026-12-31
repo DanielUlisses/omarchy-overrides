@@ -61,5 +61,5 @@ stow -t "${HOME}" cliamp # config only; tokens and cache stay out of the repo
 stow -t "${HOME}" omarchy-plugins # own shell plugins only; the rest of ~/.config/omarchy/plugins stays local
 stow -t "${HOME}" wireplumber # call audio policy; WirePlumber's own state stays in ~/.local/state
 stow -t "${HOME}" ollama # user services for local models: ollama and jev
-stow -t "${HOME}" pi # local models, instructions and skills for the pi agent
+stow -t "${HOME}" pi # local models, instructions and fact packs for the pi agent
 stow -t "${HOME}" voxtype # dictation + meeting transcription settings

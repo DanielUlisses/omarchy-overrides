@@ -69,7 +69,8 @@ export default function (pi: ExtensionAPI) {
     try { first = readFileSync(full, "utf8").split("\n", 1)[0]; } catch { return undefined; }
     if (!full.endsWith(".sh") && !/^#!.*\b(ba)?sh\b/.test(first)) return undefined;
     const syntax = await run("bash", ["-n", full]);
-    const lint = syntax || await run("shellcheck", ["-S", "warning", "-f", "gcc", full]);
+    // Also what shellcheck only mentions: lines that can never run, and unquoted variables.
+    const lint = syntax || [await run("shellcheck", ["-S", "warning", "-f", "gcc", full]), await run("shellcheck", ["-i", "SC2317,SC2086", "-f", "gcc", full])].filter(Boolean).join("\n");
     const text = lint ? `Checks found problems. Fix them before you run it:\n${lint.slice(0, 1500)}` : "Checks passed: bash -n, shellcheck.";
     return { content: [...event.content, { type: "text" as const, text }] };
   });

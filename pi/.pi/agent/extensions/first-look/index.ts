@@ -70,14 +70,14 @@ export default function (pi: ExtensionAPI) {
     if (known.length) parts.unshift("Daniel told you to remember:\n" + known.map((l) => "- " + l).join("\n"));
     const keys = pack?.name === "keys" ? keysIn(event.prompt, await run("hyprctl", ["binds", "-j"], 3000).then((s) => JSON.parse(s) as Bind[]).catch(() => [])) : "";
     if (pack) parts.push(`How it is on this laptop:\n${pack.text}${keys && `\n- Just looked up: ${keys}`}`);
-    const near = still || checks.length || pack?.text.includes("`omarchy ") ? [] : commandsFor(event.prompt, commands);
+    const near = still || intent === "script" || checks.length || pack?.text.includes("`omarchy ") ? [] : commandsFor(event.prompt, commands);
     if (near.length) parts.push("Omarchy commands that may fit (all real; use one only if it does what was asked):\n" + near.map((c) => `- ${c.route}${c.args ? " " + c.args.slice(0, 80) : ""}: ${c.summary}`).join("\n"));
     if (intent === "explain" && !recipe) parts.push("Daniel wants to know, not to have it changed: look with commands that only read, then give him the commands to run himself.");
     // Fewer tools, fewer wrong turns. A follow-up ("yes, do it") keeps what the last question had.
     const tools = unclear || intent === "claude" || other ? [] : recipe ? (recipe.sure ? ["recipe"] : []) : ["read", "bash", "omarchy", ...(intent === "explain" ? [] : ["ask", "edit", "write"])];
     if (first || parts.length) pi.setActiveTools(tools);
     const route = { intent, other, recipe: recipe?.recipe.name ?? "", sure: recipe?.sure ?? false, pack: pack?.name ?? "", checks: checks.map((c) => c.join(" ")), commands: near.map((c) => c.route), wiki: wiki ? words : [], already: here ? words : [], remembered: known.length };
-    pi.events.emit("pi-local:route", { prompt: event.prompt, route: Object.fromEntries(Object.entries(route).filter(([, v]) => (Array.isArray(v) ? v.length : v))), paste: recipe && !recipe.sure ? recipe.commands : "" });
+    pi.events.emit("pi-local:route", { prompt: event.prompt, route: Object.fromEntries(Object.entries(route).filter(([, v]) => (Array.isArray(v) ? v.length : v))), paste: recipe && !recipe.sure ? recipe.commands : "", must: pack?.must ?? "" });
     if (!parts.length) return undefined;
     return { message: { customType: "first-look", content: parts.join("\n\n"), display: false } };
   });

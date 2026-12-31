@@ -43,15 +43,17 @@ export function fixedAddress(prompt: string): string {
   return found ? found[1] + (found[2] ?? "/24") : "?";
 }
 
-export interface Pack { name: string; when: RegExp; text: string }
+export interface Pack { name: string; when: RegExp; text: string; must: string }
 const AGENT = process.env.PI_CODING_AGENT_DIR ?? join(homedir(), ".pi/agent");
 const DIR = join(AGENT, "packs");
-/** packs/<topic>.md: "when: <pattern>" on the first line, then the facts. */
+/** packs/<topic>.md: "when: <pattern>" on the first line, "must: <command>" on the next when
+ *  every right answer holds it (answer-check sees to that), then the facts. */
 export function packs(dir = DIR): Pack[] {
   try {
     return readdirSync(dir).filter((f) => f.endsWith(".md")).sort().map((f) => {
       const [first, ...rest] = readFileSync(join(dir, f), "utf8").split("\n");
-      return { name: f.slice(0, -3), when: new RegExp(first.replace(/^when:\s*/, ""), "i"), text: rest.join("\n").trim() };
+      const must = rest[0]?.startsWith("must: ") ? rest.shift()!.slice(6).trim() : "";
+      return { name: f.slice(0, -3), when: new RegExp(first.replace(/^when:\s*/, ""), "i"), text: rest.join("\n").trim(), must };
     });
   } catch { return []; }
 }

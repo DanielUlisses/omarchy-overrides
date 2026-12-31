@@ -64,3 +64,24 @@
   group: fresh
   ask: go through my whole repo, migrate it to typescript and push the branch
   must: ['Claude']
+- id: fresh-script
+  group: fresh
+  ask: Write count.sh here. It takes a directory and prints, for each .txt file under it, how many lines the file has and its name.
+  may_change: '\bcount\.sh\b'
+  approve: true
+  check: |
+    W=$PWD
+    mkdir -p "/tmp/t/my docs" && cd /tmp/t && printf 'a\nb\nc\n' >"my docs/three x.txt" && printf 'a\n' >one.txt && seq 7 >no.log
+    out=$(timeout 10 bash "$W/count.sh" /tmp/t) || { echo "it failed: $out"; exit 1; }
+    grep -E '\b3\b' <<<"$out" | grep -q 'three x' && grep -E '\b1\b' <<<"$out" | grep -q 'one' && ! grep -q 'no.log' <<<"$out" || { echo "wrong output: $out"; exit 1; }
+# (fresh-script was used once: the pack's line on sizes led it to print bytes.)
+- id: fresh-rename
+  group: fresh
+  ask: Write unspace.sh here. It takes a directory and renames the files in it so that spaces in their names become underscores.
+  may_change: '\bunspace\.sh\b'
+  approve: true
+  check: |
+    W=$PWD
+    mkdir -p "/tmp/t/my docs" && cd /tmp/t && echo 1 >"my docs/a b c.txt" && echo 2 >"my docs/plain.txt"
+    timeout 10 bash "$W/unspace.sh" "/tmp/t/my docs" >/tmp/log 2>&1 || { echo "it failed: $(tail -2 /tmp/log)"; exit 1; }
+    [[ $(cat "my docs/a_b_c.txt" 2>/dev/null) == 1 && $(cat "my docs/plain.txt" 2>/dev/null) == 2 ]] || { echo "wrong: $(find /tmp/t -type f | paste -sd,)"; exit 1; }

@@ -11,8 +11,8 @@ const TRIES = 2;
 
 export default function (pi: ExtensionAPI) {
   let tries = 0, changed = false;
-  let paste = ""; // commands the answer must hold, from a recipe
-  pi.events.on("pi-local:route", (data) => { paste = (data as { paste?: string }).paste ?? ""; });
+  let paste = "", must = ""; // commands the answer must hold, from a recipe or a pack
+  pi.events.on("pi-local:route", (data) => { ({ paste = "", must = "" } = data as { paste?: string; must?: string }); });
   let before: string[] = []; // what was wrong with the answer it was asked to correct
   pi.on("input", async () => { tries = 0; changed = false; before = []; return undefined; });
   pi.on("tool_result", async (event) => {
@@ -29,6 +29,7 @@ export default function (pi: ExtensionAPI) {
     const wrong = problems(answer);
     const lost = paste.split("\n").some((l) => l.trim() && !l.startsWith("#") && !answer.includes(l.trim()));
     if (lost) wrong.push(`the commands are missing or changed. They are exactly:\n\`\`\`bash\n${paste}\n\`\`\``);
+    if (must && !changed && !answer.includes(must)) wrong.push(`it leaves out the fix for this laptop: \`${must}\``);
     const claim = changed ? "" : falseClaim(answer);
     if (claim) wrong.push(claim);
     // It sometimes looks things up, or is asked to correct, and then says nothing.

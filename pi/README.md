@@ -15,33 +15,39 @@ harness looks first, and the model explains what was found.
 
 | Piece | What it does |
 |---|---|
-| `extensions/first-look` | Picks the check from the question and runs it before the model starts. Adds hints and real Omarchy commands that fit. Stops loops. `/remember`, `/memories`, `/forget` |
+| `extensions/first-look` | Decides by rule what the question wants (know, do, script, unclear, a job for Claude), runs the check that fits, adds one fact pack, and gives the model only the tools it needs. Stops loops. `/remember`, `/memories`, `/forget` |
+| `.pi/agent/packs/*.md` | Facts by topic, one pack a question. First line `when: <pattern>`, then at most 1300 characters. They replace the skills: the model forgot to read those |
+| `.pi/agent/verdicts.md` | What to say about each verdict of the checks. Only the matching line reaches the model |
+| `extensions/omarchy-tool` | The tool `omarchy`: checks a command against `omarchy commands --all --json`, runs it when it only reads, asks first when it changes something |
+| `extensions/recipe`, `.pi/agent/recipes/*.json` | Known jobs as tested scripts: temporary IP (`net-static`), lasting IP (`net-keep`), restart a service (`service-restart`). Code picks the recipe and fills it in. It runs only after a yes, and only when he asked for it to be done, gave the whole value and said how long it lasts. Otherwise he gets the commands to paste |
 | `extensions/answer-check` | Commands, services and processes named in an answer must exist here. Sends the answer back twice at most, then warns |
-| `extensions/local-guard` | Asks before anything not known to only read |
+| `extensions/local-guard` | Asks before anything not known to only read. After a no, no more tools for that question |
 | `extensions/ask` | One short question instead of a guess |
 | `extensions/feedback` | `/feedback <note>` saves the last question, what was looked up, the tool calls and the answer with a note. Questions nothing fitted and answers sent back are saved by themselves |
 | `bin/pi-local` | pi with its flags, in one place. `pi-local rpc` for other programs |
 | `bin/net-check`, `laptop-check`, `audio-check`, `wiki` | Read only, work offline, print a verdict first. Useful without pi too |
-| `bin/net-static` | A fixed address on the cable until the next reboot |
+| `bin/net-static`, `net-keep` | A fixed address on the cable until the next reboot, or for good. `--print` shows the commands, `--undo` |
+| `bin/service-restart` | Restarts one service, the user's or the system's. `--print` |
 
 ## Rules that came out of testing
 
 - Put the conclusion in the check, not in the prompt. Given raw events the model blames the
   wrong thing; given "NOT the laptop" it explains it well.
-- A fact that is needed for one topic goes in `HINTS` (`first-look/look.ts`), not in
-  `AGENTS.md`: that file is read with every question and the context is 16K.
+- A fact that is needed for one topic goes in a pack, not in `AGENTS.md`: that file is
+  read with every question and the context is 16K. `run.sh` checks that the commands in them exist.
+- One narrow pack beats a broad one. Given facts for three topics, the model answers all three.
+- What code can look up (are these keys free, which verdict was it) is looked up by code.
 - Few tools. Fuller packages (oh-my-pi, context-mode, rpiv-ask-user-question) were looked at
   and not installed: their tools and prompts take too much of the context.
 - Thinking is off: it was slower and not more often right.
 
 ## What is still wrong
 
-- A real command used for the wrong job passes the checks. Seen: a permanent static IP when a
-  temporary one was asked for.
-- Host that does not answer: it adds a cause of its own to what `net-check` says.
-- With no hint for a topic it may still try commands at random before it answers.
+- A real command used for the wrong job passes the checks.
+- With no pack for a topic it may still try commands at random before it answers.
 - Bash scripts are not reliable: 0 to 2 right out of 3 in the last repeated test.
-- `net-static` is tested in an isolated network, not yet with a real cable.
+- `net-static` is tested in an isolated network, not yet with a real cable. `net-keep` and
+  `service-restart` have not been run for real, only with `--print`.
 - Drop-down focus on SUPER+P was just fixed and is not confirmed.
 
 ## Models compared, 2026-12-30
@@ -69,7 +75,9 @@ home folder. A result that may hold a password is left out.
 - Split on `\n` only, not with Node's readline. Wait for `agent_settled`, not `agent_end`:
   answer-check may send the answer back in between, so an earlier answer is not the last one.
 - `ctx.hasUI` is true, so local-guard and ask work: each sends an `extension_ui_request`
-  (`select` or `input`) and waits for an `extension_ui_response` with its id. "Checking first"
+  (`select` or `input`) and waits for an `extension_ui_response` with its id. What asks to change something is a `select`
+  with the title `reason:\n\n  command\n\nAllow?` and options that start with Yes or No; the Island
+  reads that form. "Checking first"
   and "Do not run this answer" arrive as `notify`, which wants no response.
 - The checks arrive as a `message_end` whose `customType` is `first-look`.
 - `/feedback`, `/remember` and the others are sent as a `prompt`; the response says `handled`
@@ -79,7 +87,9 @@ home folder. A result that may hold a password is left out.
 
 - `tests/pi/run.sh`: the rules, and `net-check` in made-up network failures. Runs no model.
 - `tests/pi/ask.py`: asks the model the questions in `questions.yaml`, three times each over
-  RPC, and scores the answers by rule. About 16 minutes, on the GPU. pi sees a read-only disk.
+  RPC, and scores the answers by rule. About 8 minutes, on the GPU. `--questions fresh.yaml`
+  asks ones the setup was not adjusted to. pi sees a read-only disk.
   Scores so far: `tests/pi/results.md`.
 
+A new extension, pack or recipe folder has to be linked first: `bin/run-cmd-stow.sh`.
 After a change, quit pi and open it again: it loads all this only when it starts.

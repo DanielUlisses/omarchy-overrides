@@ -103,6 +103,10 @@ export function problems(answer: string, tools: Tools = laptop): string[] {
   const { blocks, inline } = snippets(answer);
   for (const code of inline) { const p = omarchyProblem(code.trim().split(/\s+/), tools); if (p) found.add(p); }
 
+  // A key binding without its name or its command does nothing.
+  const binds = answer.matchAll(/\bo\.bind\(([^\n]*)\)/g);
+  for (const [all, args] of binds) if ((args.replace(/"(?:[^"\\]|\\.)*"/g, "Q").match(/,/g) ?? []).length < 2) found.add(`\`${all}\` needs three parts: the keys, a name, and the command, like o.bind("SUPER + F12", "Music", "xdg-terminal-exec -e ncmpcpp")`);
+
   for (const block of blocks) {
     // A script's own usage text names its arguments that way, rightly.
     const hole = block.replace(/^.*\busage\b.*$/gim, "").match(/<[a-z][\w .-]*>|\bYOUR_\w+|\/path\/to\/\S*/i);

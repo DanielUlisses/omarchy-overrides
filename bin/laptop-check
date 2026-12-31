@@ -10,7 +10,7 @@ app=${1-}
 
 # Processes of one app added up under the systemd scope that started them, or their name.
 per_app() {
-  ps -eo rss=,pcpu=,comm=,cgroup= | awk '
+  ps --ppid 2 -p 2 --deselect -o rss=,pcpu=,comm=,cgroup= | awk '
     { name = $3; n = split($0, part, "/"); unit = part[n]
       if (unit ~ /^app-.*\.(scope|service)$/) {
         gsub(/^app-(Hyprland-|gnome-|graphical-)?|@.*|-[0-9a-f]+\.scope$|\.(scope|service)$/, "", unit); gsub(/\\x2d/, "-", unit); name = unit }
@@ -26,13 +26,17 @@ if [[ -n $app ]]; then
   echo "## $app now (this laptop has $(nproc) CPU cores)"
   found=$(per_app | grep -i -F -- "$app" || true)
   if [[ -n $found ]]; then table <<<"$found"; else echo "  not running under that name"; fi
-  mapfile -t pids < <(pgrep -i -- "$app" | head -5)
+  # Not the kernel's own threads: they can't be restarted, and "audio" is the name of one.
+  mapfile -t pids < <(pgrep -i -- "$app" | grep -vxFf <(pgrep -P 2) | head -5)
   if ((${#pids[@]})); then echo "## Its main processes (state S or R = normal, D = stuck on disk, Z = dead)"; ps -o pid=,stat=,etime=,rss=,args= -p "$(IFS=,; echo "${pids[*]}")" | cut -c1-140; fi
-  main=$(pgrep -i -o -- "$app"); scope=$(sed 's|.*/||; s/\\x2d/-/g; s/^app-//; s/^Hyprland-//; s/-[0-9a-f]*\.scope$//' "/proc/${main:-0}/cgroup" 2>/dev/null)
+  main=${pids[0]-}; scope=$(sed 's|.*/||; s/\\x2d/-/g; s/^app-//; s/^Hyprland-//; s/-[0-9a-f]*\.scope$//' "/proc/${main:-0}/cgroup" 2>/dev/null)
   if [[ -n $main ]]; then
     echo "## To restart it"
+    unit=$(sed 's|.*/||' "/proc/$main/cgroup" 2>/dev/null)
     desktop=$(find ~/.local/share/applications /usr/share/applications -iname "${scope:-$app}.desktop" -printf '%f\n' 2>/dev/null | head -1)
-    if [[ -n $desktop ]]; then echo "  kill $main; sleep 2; gtk-launch ${desktop%.desktop}"; else echo "  kill $main   # then open it again from the launcher"; fi
+    if [[ $unit == *.service && $unit != app-* && $unit != user@* ]]; then
+      if grep -q '/user@' "/proc/$main/cgroup"; then echo "  systemctl --user restart $unit"; else echo "  sudo systemctl restart $unit"; fi
+    elif [[ -n $desktop ]]; then echo "  kill $main; sleep 2; gtk-launch ${desktop%.desktop}"; else echo "  kill $main   # then open it again from the launcher"; fi
   fi
   echo "## Its windows"
   hyprctl clients -j 2>/dev/null | jq -r --arg a "$app" '.[] | select((.class + .title) | ascii_downcase | contains($a | ascii_downcase)) | "  \(.class) on workspace \(.workspace.name)"' | sort | uniq -c

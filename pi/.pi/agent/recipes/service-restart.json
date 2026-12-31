@@ -1,0 +1,7 @@
+{
+  "name": "service-restart",
+  "what": "restart one service",
+  "slot": "service",
+  "lasts": "once",
+  "command": ["service-restart"]
+}

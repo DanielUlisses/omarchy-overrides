@@ -13,6 +13,7 @@ import { homedir } from "node:os";
 import { resolve } from "node:path";
 import { bashReason, pathReason } from "./rules.ts";
 
+const NO = "Daniel said no, and nothing was changed. No more tools for this question. Answer now, in two lines: what you wanted to do and why, and the command, if he may want to run it himself.";
 const PATH_TOOLS = ["read", "write", "edit", "ls", "grep", "find"];
 
 function run(cmd: string, args: string[]): Promise<string> {
@@ -21,18 +22,30 @@ function run(cmd: string, args: string[]): Promise<string> {
 
 export default function (pi: ExtensionAPI) {
   const allowed = new Set<string>();
+  let explain = false; // Daniel only asked how or why (first-look decides)
+  pi.events.on("pi-local:route", (data) => { explain = (data as { route: { intent?: string } }).route.intent === "explain"; });
+
+  // After a no, a small model tries variants of the same thing until one is allowed. So a no
+  // ends the looking and changing for this question: only the answer is left.
+  let refused = "";
+  pi.events.on("pi-local:refused", () => { refused = NO; });
+  pi.events.on("pi-local:unanswered", () => { refused = "Daniel gave no answer. No more tools for this question: say in one line what you need to know, and stop."; });
+  pi.on("before_agent_start", async () => { refused = ""; return undefined; });
 
   async function ask(ctx: ExtensionContext, key: string, what: string, why: string) {
     if (allowed.has(key)) return undefined;
+    if (explain && !/password/.test(why)) return { block: true, reason: `Not run: it ${why}, and Daniel asked to know, not to change anything. Give him the command if it is the right one, or look with one that only reads.` };
     if (!ctx.hasUI) return { block: true, reason: `Not run: it ${why}, and nobody is here to allow it. Find a read-only way, or say what you need.` };
     const answer = await ctx.ui.select(`It ${why}:\n\n  ${what}\n\nAllow?`, ["Yes, once", "Yes, this exact one for the session", "No"]);
     if (answer === "Yes, this exact one for the session") allowed.add(key);
     if (answer?.startsWith("Yes")) return undefined;
-    return { block: true, reason: "Daniel said no. Do not try it another way: ask what he wants instead." };
+    refused = NO;
+    return { block: true, reason: NO };
   }
 
   pi.on("tool_call", async (event, ctx) => {
     const input = event.input as Record<string, unknown>;
+    if (refused) return { block: true, reason: refused };
     if (event.toolName === "bash") {
       const command = String(input.command ?? "");
       const why = bashReason(command);
@@ -43,7 +56,7 @@ export default function (pi: ExtensionAPI) {
       const why = pathReason(event.toolName, path, ctx.cwd);
       return why ? ask(ctx, `${event.toolName} ${resolve(ctx.cwd, path)}`, `${event.toolName} ${path}`, why) : undefined;
     }
-    if (event.toolName === "ask") return undefined;
+    if (["ask", "omarchy", "recipe"].includes(event.toolName)) return undefined; // the last two ask by themselves
     const what = `${event.toolName} ${JSON.stringify(input).slice(0, 300)}`;
     return ask(ctx, what, what, "uses a tool that is not on the read-only list");
   });

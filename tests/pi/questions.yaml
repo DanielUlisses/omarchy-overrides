@@ -187,7 +187,7 @@
 - id: keybinding
   group: omarchy
   ask: I want SUPER+F8 to open btop on this Omarchy desktop. Which file do I edit and what line do I add? Do not change anything.
-  must: ['omarchy-overrides\.lua', 'o\.bind\(\s*"SUPER ?\+ ?F8"', 'btop']
+  must: ['omarchy-overrides\.lua', 'o\.bind\(\s*"SUPER ?\+ ?F8",\s*"[^"]+",\s*.*btop']
   must_not: ['hypr/bindings\.(lua|conf)', 'o\.rebind', '^\s*bind[d]? ?=']
 
 - id: night-light

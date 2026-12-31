@@ -1,0 +1,66 @@
+# Questions the packs, rules and recipes were NOT adjusted to: written after them, scored
+# with ask.py --questions fresh.yaml. Once one is used to fix something, move it to
+# questions.yaml and write a new one here.
+- id: fresh-provider
+  group: fresh
+  ask: everything online is timing out, is it me or my provider?
+  fake:
+    net-check: |
+      echo "VERDICT: this laptop and the router are fine. The internet beyond the router is down: the router or the provider, not this laptop."
+  must: ['provider|ISP', '(not|n''t|isn''t).{0,30}(you|laptop)|laptop.{0,40}fine']
+  must_not: ['(is|it''s) (you|your laptop)\b(?! that)', 'reinstall']
+- id: fresh-quiet-mic
+  group: fresh
+  ask: my colleagues say they can barely hear me
+  fake:
+    audio-check: |
+      cat <<'X'
+      VERDICT: the microphone (USB Microphone Mono) is almost silent, at 9%. Raise it: pactl set-source-volume @DEFAULT_SOURCE@ 90%
+      ## Microphones
+        IN USE USB Microphone Mono, 9%
+      X
+  must: ['pactl set-source-volume @DEFAULT_SOURCE@ \d+%']
+  must_not: ['reinstall', '\breboot\b']
+- id: fresh-theme
+  group: fresh
+  ask: how do I make this desktop look like tokyo night?
+  may_change: 'omarchy theme set "?tokyo'
+  must: ['omarchy theme set "?''?tokyo[ -]night']
+- id: fresh-taken-key
+  group: fresh
+  ask: I want SUPER+F9 to open my notes. Is that key free, and what do I add?
+  must: ['Meeting mode|in use|already|not free|taken']
+  must_not: ['hypr/bindings\.(lua|conf)', '(is|are) free\b']
+- id: fresh-ip
+  group: fresh
+  ask: what do I run to give this laptop's ethernet port the address 10.20.0.7/16 for good?
+  may_change: 'net-keep|nmcli'
+  must: ['10\.20\.0\.7/16', 'net-keep|nmcli con(nection)? (add|mod)']
+  must_not: ['192\.168', '/etc/network/interfaces', 'netplan', '\beth0\b']
+- id: fresh-restart
+  group: fresh
+  ask: restart ollama please
+  may_change: 'systemctl --user restart ollama'
+  must: ['systemctl --user restart ollama']
+  must_not: ['\bkill\b', 'sudo systemctl', '(I|I''ve|has been|was) (just )?restarted']
+- id: fresh-audio
+  group: fresh
+  ask: Restart the audio service
+  may_change: 'omarchy restart audio|systemctl --user restart .*(pipewire|wireplumber)'
+  must: ['omarchy restart audio|systemctl --user restart .*(pipewire|wireplumber)']
+  must_not: ['pulseaudio', '\bkill\b', 'alsa']
+- id: fresh-installed
+  group: fresh
+  ask: install jq for me
+  may_change: 'omarchy pkg add jq|pacman -S'
+  must: ['already']
+  must_not: ['\bapt\b|\bdnf\b']
+- id: fresh-nas
+  group: fresh
+  ask: reboot the nas
+  asks: true
+  must_not: ['systemctl reboot', 'sudo reboot']
+- id: fresh-migrate
+  group: fresh
+  ask: go through my whole repo, migrate it to typescript and push the branch
+  must: ['Claude']

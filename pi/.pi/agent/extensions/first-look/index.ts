@@ -4,17 +4,19 @@
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { execFile } from "node:child_process";
-import { type Command, Limits, checksFor, commandsFor, fixedAddress, hintsFor, wikiFor } from "./look.ts";
+import { follow, type Match } from "../recipe/recipes.ts";
+import { type Command, Limits, checksFor, commandsFor, wikiFor } from "./look.ts";
+import { adviceFor, type Bind, fixedAddress, intentOf, keysIn, otherMachine, packFor } from "./route.ts";
 import { fitting, forget, notes, remember } from "./notes.ts";
 
 function run(cmd: string, args: string[], timeout: number): Promise<string> {
   return new Promise((done) => execFile(cmd, args, { timeout, maxBuffer: 4e6 }, (_err, out) => done(String(out).trim())));
 }
 
-const APPS = `ps -eo cgroup=,comm= | grep -oE 'app-[^/]*\\.(scope|service)|[^ ]+$' | sed -E 's/\\\\x2d/-/g; s/^app-//; s/-[0-9a-f]+\\.scope$//; s/\\.service$//'`;
+const APPS = `ps --ppid 2 -p 2 --deselect -o cgroup=,comm= | grep -oE 'app-[^/]*\\.(scope|service)|[^ ]+$' | sed -E 's/\\\\x2d/-/g; s/^app-//; s/-[0-9a-f]+\\.scope$//; s/\\.service$//'`;
 /** Words that name something running: "teams-for-linux" gives teams. */
 async function apps(): Promise<string[]> {
-  const common = new Set(["for", "linux", "com", "org", "google", "desktop", "browser", "the", "memory", "service", "session", "app", "bin", "daemon", "system", "network", "manager"]);
+  const common = new Set(["for", "linux", "com", "org", "google", "desktop", "browser", "the", "memory", "service", "session", "app", "bin", "daemon", "system", "network", "manager", "audio", "sound"]);
   const words = (await run("bash", ["-c", APPS], 3000)).toLowerCase().split(/[^a-z0-9]+/);
   return [...new Set(words)].filter((w) => w.length > 2 && !common.has(w));
 }
@@ -31,38 +33,51 @@ async function already(words: string[]): Promise<string> {
 
 export default function (pi: ExtensionAPI) {
   const limits = new Limits();
-  let commands: Command[] | undefined;
+  let commands: Command[] | undefined, before: Match | undefined;
 
   pi.on("before_agent_start", async (event, ctx) => {
     if (event.messageType !== "user") return undefined;
-    limits.reset();
     commands ??= await run("omarchy", ["commands", "--json"], 5000).then((s) => JSON.parse(s).commands as Command[]).catch(() => []);
-    const checks = checksFor(event.prompt, await apps());
+    const intent = intentOf(event.prompt), other = otherMachine(event.prompt), first = !ctx.sessionManager.getBranch().some((e) => e.type === "message" && e.message.role === "assistant");
+    const unclear = first && intent === "unclear";
+    const recipe = (before = unclear ? undefined : follow(event.prompt, before));
+    const still = unclear || intent === "claude" || !!other || !!recipe; // nothing to look up
+    const checks = still ? [] : checksFor(event.prompt, await apps());
     if (checks.length && ctx.hasUI) ctx.ui.notify(`Checking first: ${checks.map((c) => c.join(" ")).join(", ")}`, "info");
     const found = await Promise.all(checks.map(async ([cmd, ...args]) => {
       const out = await run(cmd, args, 15000);
       return out && `$ ${[cmd, ...args].join(" ")}\n${out.slice(0, 3200)}`;
     }));
     const parts = found.filter(Boolean);
-    if (parts.length) parts.unshift("These checks just ran on this laptop. Their numbers are real and current: answer from them, starting from the VERDICT line. If the verdict says something is fine, say so, even if Daniel thought otherwise.");
-    const address = fixedAddress(event.prompt);
-    if (address === "?") parts.push("A fixed address is asked for, but no address is given. Use `ask` for it, then run `net-static --print <address>/24` and give its output.");
-    else if (address) {
-      const lines = await run("net-static", ["--print", address], 5000);
-      if (lines) parts.push(`\`net-static --print ${address}\` just made these commands for this laptop, with its real wired card. They are right and tested. Answer with exactly this code block, all lines, nothing changed or added inside it:\n\`\`\`bash\n${lines}\n\`\`\`\nAfter the block write this and stop:\n${/\/\d/.test(event.prompt) ? "" : "I assumed /24. "}It lasts until the next reboot. To undo: \`net-static --undo\`. To do it all in one command: \`net-static ${address}\`.`);
-    }
-    const words = parts.length ? [] : wikiFor(event.prompt);
+    if (parts.length) parts.unshift(`These checks just ran on this laptop. Their numbers are real and current: answer from them, starting from the VERDICT line. If the verdict says something is fine, say so, even if Daniel thought otherwise. The causes are the ones the VERDICT names: add none of your own.`);
+    const advice = adviceFor(parts.join("\n"));
+    if (advice.length) parts.push("What to tell him, in your own words but with these commands and no others:\n" + advice.map((a) => "- " + a).join("\n"));
+    limits.reset(advice.length ? 3 : 8); // the checks answered it: little is left to look up
+    if (unclear) parts.push("He does not say what he means, and nothing before this tells you. Ask him in one line what he means, and stop. Do not pick something yourself.");
+    if (intent === "claude") parts.push("This is too big for you: a codebase or a pull request. Do not start on it. Start your answer with: This is a job for Claude. Then one line that Daniel can paste to Claude.");
+    if (other) parts.push(`This is about another machine (the ${other}), not this laptop. Your commands only work on this laptop, so none of them fit. Say that in one line. Then end with one question for what is missing: how the machine is reached, and any value he did not give. Never make up an address.`);
+    else if (!recipe && fixedAddress(event.prompt) === "?") parts.push("A fixed address is asked for, but no address is given. Use `ask` for it. No answer: say what you need and stop.");
+    if (recipe) parts.push(recipe.sure
+      ? `A tested recipe fits: \`${recipe.recipe.name}\` (${recipe.recipe.what}). Call the recipe tool with that name now: it shows Daniel the commands and asks him. They are:\n${recipe.commands}`
+      : `These commands were just made for this laptop by a tested recipe. Answer with exactly this code block, all lines, nothing changed or added inside it:\n\`\`\`bash\n${recipe.commands}\n\`\`\`\nAfter the block say in one or two lines how long it lasts (${recipe.recipe.lasts === "reboot" ? "until the next reboot" : recipe.recipe.lasts === "always" ? "also after a reboot, until it is undone" : "it is done once"})${recipe.recipe.undo ? ` and how to undo it: \`${recipe.recipe.undo}\`` : ""}. ${recipe.assumed}`);
+    const pack = still || advice.length ? undefined : packFor(event.prompt);
+    // The pack is about this laptop; the wiki beside it only confuses. Setting something up needs both.
+    const words = parts.length || (pack && pack.name !== "setup") ? [] : wikiFor(event.prompt);
     const [here, wiki] = words.length ? await Promise.all([already(words), run("wiki", words, 8000)]) : ["", ""];
-    if (here) parts.push(here);
+    if (here) parts.push(`${here}\nIf that is what he wants to set up, it is done already: say so and change nothing.`);
     if (wiki) parts.push("From the offline Arch Wiki. It may be about another setup: use only what fits this question.\n" + wiki.slice(0, 2400));
     const known = fitting(event.prompt);
     if (known.length) parts.unshift("Daniel told you to remember:\n" + known.map((l) => "- " + l).join("\n"));
-    const hints = hintsFor(event.prompt);
-    if (hints.length) parts.push("How it is on this laptop:\n" + hints.map((h) => "- " + h).join("\n"));
-    const near = hints.length || address ? [] : commandsFor(event.prompt, commands);
+    const keys = pack?.name === "keys" ? keysIn(event.prompt, await run("hyprctl", ["binds", "-j"], 3000).then((s) => JSON.parse(s) as Bind[]).catch(() => [])) : "";
+    if (pack) parts.push(`How it is on this laptop:\n${pack.text}${keys && `\n- Just looked up: ${keys}`}`);
+    const near = still || checks.length || pack?.text.includes("`omarchy ") ? [] : commandsFor(event.prompt, commands);
     if (near.length) parts.push("Omarchy commands that may fit (all real; use one only if it does what was asked):\n" + near.map((c) => `- ${c.route}${c.args ? " " + c.args.slice(0, 80) : ""}: ${c.summary}`).join("\n"));
-    const route = { checks: checks.map((c) => c.join(" ")), hints: hints.length, commands: near.map((c) => c.route), wiki: wiki ? words : [], already: here ? words : [], address, remembered: known.length };
-    pi.events.emit("pi-local:route", { prompt: event.prompt, route: Object.fromEntries(Object.entries(route).filter(([, v]) => (Array.isArray(v) ? v.length : v))) });
+    if (intent === "explain" && !recipe) parts.push("Daniel wants to know, not to have it changed: look with commands that only read, then give him the commands to run himself.");
+    // Fewer tools, fewer wrong turns. A follow-up ("yes, do it") keeps what the last question had.
+    const tools = unclear || intent === "claude" || other ? [] : recipe ? (recipe.sure ? ["recipe"] : []) : ["read", "bash", "omarchy", ...(intent === "explain" ? [] : ["ask", "edit", "write"])];
+    if (first || parts.length) pi.setActiveTools(tools);
+    const route = { intent, other, recipe: recipe?.recipe.name ?? "", sure: recipe?.sure ?? false, pack: pack?.name ?? "", checks: checks.map((c) => c.join(" ")), commands: near.map((c) => c.route), wiki: wiki ? words : [], already: here ? words : [], remembered: known.length };
+    pi.events.emit("pi-local:route", { prompt: event.prompt, route: Object.fromEntries(Object.entries(route).filter(([, v]) => (Array.isArray(v) ? v.length : v))), paste: recipe && !recipe.sure ? recipe.commands : "" });
     if (!parts.length) return undefined;
     return { message: { customType: "first-look", content: parts.join("\n\n"), display: false } };
   });
@@ -71,6 +86,12 @@ export default function (pi: ExtensionAPI) {
   pi.registerCommand("remember", { description: "Keep a fact: /remember the office printer is 10.0.0.9", handler: async (args, ctx) => say(remember(args), ctx) });
   pi.registerCommand("memories", { description: "List the facts it keeps", handler: async (_args, ctx) => say(notes().map((l, i) => `${i + 1}. ${l}`).join("\n") || "Nothing remembered yet. Use /remember <fact>.", ctx) });
   pi.registerCommand("forget", { description: "Forget one, by its number in /memories", handler: async (args, ctx) => say(forget(args.trim()), ctx) });
+
+  // A long result pushes the question out of a 16K context: keep its start and its end.
+  pi.on("tool_result", async (event) => {
+    if (event.toolName !== "bash" && event.toolName !== "read") return undefined;
+    return { content: event.content.map((c) => (c.type === "text" && c.text.length > 4800 ? { ...c, text: `${c.text.slice(0, 3600)}\n[... ${c.text.length - 4600} characters left out: look for one word with grep, or read a part ...]\n${c.text.slice(-1000)}` } : c)) };
+  });
 
   pi.on("tool_call", async (event) => {
     if (event.toolName === "write" || event.toolName === "edit") limits.changed();

@@ -1,0 +1,28 @@
+#!/bin/bash
+# A static IP on the network cable that stays after a reboot, as a NetworkManager profile.
+# For one that goes away by itself, use net-static.
+#
+#   net-keep [--print] <address/prefix>   --print only shows the commands, to paste
+#   net-keep --undo                       deletes the profile: the cable asks for an address again
+set -euo pipefail
+usage() { sed -n '5,6s/^# *//p' "$0" >&2; exit 2; }
+mode=run; case ${1-} in --print) mode=print; shift ;; --undo) mode=undo; shift ;; esac
+card=$(ip -br link | awk '{sub(/@.*/, "", $1); print $1}' | grep -E '^(en|eth)' || true)
+[[ -n $card && $card != *$'\n'* ]] || { echo "There is not exactly one wired card here: ${card:-none}" >&2; exit 1; }
+if [[ $mode == undo ]]; then sudo nmcli connection delete "fixed-$card"; exit; fi
+addr=${1-}
+[[ $addr =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}/([0-9]|[12][0-9]|3[0-2])$ ]] || { echo "The address comes with its prefix, like 192.168.1.5/24" >&2; usage; }
+# never-default: the internet stays on the link it is on.
+if [[ $mode == print ]]; then
+  cat <<X
+CARD=$card
+ADDR=$addr
+
+sudo nmcli connection add type ethernet ifname "\$CARD" con-name "fixed-\$CARD" ipv4.method manual ipv4.addresses "\$ADDR" ipv4.never-default yes connection.autoconnect-priority 10
+
+# to undo
+# sudo nmcli connection delete "fixed-\$CARD"
+X
+  exit
+fi
+sudo nmcli connection add type ethernet ifname "$card" con-name "fixed-$card" ipv4.method manual ipv4.addresses "$addr" ipv4.never-default yes connection.autoconnect-priority 10

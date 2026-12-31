@@ -5,6 +5,7 @@
   tests/pi/ask.py -n 1 bar-gone ...   some of them, by name or group, once
   tests/pi/ask.py --rescore FILE...   score saved runs again after changing the rules; a
                                       question in a later file replaces the earlier one
+  tests/pi/ask.py --questions fresh.yaml   the ones nothing was adjusted to
   tests/pi/ask.py --label with-x      a name for the run, shown in the report
 
 It drives bin/pi-local over RPC, so it tests the same path as the drop-down and the island,
@@ -242,8 +243,9 @@ def main():
     p.add_argument("-n", type=int, default=3)
     p.add_argument("--label", default="run")
     p.add_argument("--rescore", type=Path, nargs="+")
+    p.add_argument("--questions", default="questions.yaml", help="the file beside this one to take them from")
     a = p.parse_args()
-    questions = yaml.safe_load((HERE / "questions.yaml").read_text())
+    questions = yaml.safe_load((HERE / a.questions).read_text())
     if a.rescore:
         runs = []
         for file in a.rescore:

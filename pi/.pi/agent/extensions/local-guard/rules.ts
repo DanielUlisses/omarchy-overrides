@@ -62,11 +62,13 @@ export function bashReason(command: string): string {
   const plain = cmd.replace(/\s*(2|&|1)?>\s*\/dev\/null/g, "").replace(/\s*2>&1/g, "");
   if (/[<>]/.test(plain)) return "writes to a file or reads through a redirection";
   if (/`|\$\(/.test(plain)) return "runs a command inside another";
-  for (const piece of plain.split(/\|\||&&|[|;&\n]/)) {
+  // A | or ; inside quotes joins nothing. Left alone where quoting is hard to be sure of.
+  const flat = /#|\$['"]/.test(plain) ? plain : plain.replace(/\\.|'[^']*'|"(?:[^"\\]|\\.)*"/gs, (q) => q.replace(/[|;&\n]/g, " "));
+  for (const piece of flat.split(/\|\||&&|[|;&\n]/)) {
     const call = piece.trim().replace(/\s+/g, " ");
     if (!call) continue;
     const name = call.split(" ")[0];
-    if (UNSAFE_FLAGS[name]?.test(" " + call)) return `${name} can change things with these options`;
+    if (UNSAFE_FLAGS[name]?.test(" " + call.replace(/["'\\]/g, ""))) return `${name} can change things with these options`;
     if (READ_ONLY.has(name) || READ_ONLY_CALLS.some((r) => r.test(call))) continue;
     return `runs ${name}`;
   }

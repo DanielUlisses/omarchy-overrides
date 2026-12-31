@@ -1,0 +1,8 @@
+{
+  "name": "net-keep",
+  "what": "a fixed address on this laptop's network cable that stays after a reboot",
+  "slot": "address",
+  "lasts": "always",
+  "command": ["net-keep"],
+  "undo": "net-keep --undo"
+}

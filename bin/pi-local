@@ -11,14 +11,12 @@
 #
 # More pi options go after it: pi-local rpc --no-session
 set -u
-AGENT="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}"
 WORK="${PI_LOCAL_WORK:-$HOME/scratch/pi}" # where its scripts land; it may write here without asking
 MODEL="${PI_LOCAL_MODEL:-ollama/qwen3.5-text:4b}"
 
-# Our own skills, Omarchy's main one and the four file tools: the rest of Omarchy's
-# skills and web tools fill the context, and a small model picks worse from a long list.
-flags=(--model "$MODEL" --thinking off --no-mcp --tools "read,bash,edit,write,ask" --no-skills)
-for s in devboxes meetings secretary scripts omarchy; do flags+=(--skill "$AGENT/skills/$s"); done
+# No skills: a small model forgets to read them, so first-look picks a fact pack instead, and
+# the tools that fit the question out of these.
+flags=(--model "$MODEL" --thinking off --no-mcp --tools "read,bash,edit,write,ask,omarchy,recipe" --no-skills)
 if [[ ${1-} == rpc ]]; then shift; flags+=(--mode rpc); fi
 
 mkdir -p "$WORK" && cd "$WORK" || exit 1

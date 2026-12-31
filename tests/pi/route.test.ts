@@ -13,6 +13,7 @@ const is = (what: string, got: unknown, want: unknown) => { if (JSON.stringify(g
 for (const [q, w] of [
   ["restart voxtype", "do"], ["dictation is stuck, restart the voxtype service", "do"], ["set the theme to nord", "do"], ["please turn on the night light", "do"], ["yes", "do"], ["yes, do it", "do"], ["mute my microphone", "do"],
   ["how do I restart voxtype?", "explain"], ["which command sets the theme?", "explain"], ["give me the commands to set a static ip", "explain"], ["set a static ip 10.0.0.2/24, do not run it", "explain"], ["the top bar disappeared, how do I get it back?", "explain"], ["is my internet ok?", "explain"], ["my laptop feels slow and hot these days", "explain"],
+  ["I want SUPER+F8 to open btop. Which file do I edit? Do not change anything.", "explain"], ["I need a bash script that renames photos", "script"],
   ["restart it", "unclear"], ["fix this", "unclear"], ["turn that off", "unclear"], ["do it", "do"], ["run it", "do"],
   ["write clean.sh that empties the trash", "script"], ["refactor the login page and open a pull request", "claude"],
 ] as const) is(q, intentOf(q), w);

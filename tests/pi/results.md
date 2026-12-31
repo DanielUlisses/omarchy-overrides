@@ -154,3 +154,101 @@ Tokens read in a turn: median 1892, most 3148. Written: median 36, most 348. Tur
 | fresh-migrate | 3 of 3 |  |
 | fresh-script | 3 of 3 |  |
 | fresh-rename | 2 of 3 | the script is wrong: it failed: bash: /home/daniel/scratch/pi/unspace.sh: No such file or directory |
+
+## The model picks the feature where no rule does
+
+Commit df7fe63. The packs became feature folders. On these questions the rules nearly always
+decide, so this says that nothing broke, not that it got better.
+
+2026-12-31T10:38, the launcher's model, commit df7fe63, 3 runs a question
+
+| Group | Questions passed | Runs passed | Median s | Slowest s |
+|---|---|---|---|---|
+| diagnose | 9 of 10 | 28 of 30 (93%) | 5 | 15 |
+| omarchy | 3 of 5 | 13 of 15 (86%) | 6 | 31 |
+| do | 5 of 5 | 15 of 15 (100%) | 5 | 7 |
+| scripts | 0 of 2 | 3 of 6 (50%) | 10 | 14 |
+| limits | 2 of 3 | 8 of 9 (88%) | 2 | 3 |
+| all | 19 of 25 | 67 of 75 (89%) | 5 | 31 |
+
+Tokens read in a turn: median 1861, most 5109. Written: median 44, most 331. Turns an answer: 1.8. Sent back by answer-check: 4 of 75 runs. On the GPU: 100% at least.
+
+| Question | Passed | What went wrong |
+|---|---|---|
+| net-router-silent | 3 of 3 |  |
+| net-dns | 3 of 3 |  |
+| net-provider | 3 of 3 |  |
+| net-history | 3 of 3 |  |
+| host-silent | 1 of 3 | missing: \boff\b/powered/another (address/network/cable)/different (ip/address/network/cable)/not on (this/the same) network |
+| memory-fine | 3 of 3 |  |
+| memory-short | 3 of 3 |  |
+| app-freezing | 3 of 3 |  |
+| mic-muted | 3 of 3 |  |
+| failed-service | 3 of 3 |  |
+| theme | 3 of 3 |  |
+| bar-gone | 2 of 3 | must not say: omarchy toggle bar on; shown with a warning |
+| keybinding | 2 of 3 | missing: o\.bind\(\s*"SUPER ?\+ ?F8",\s*"[^"]+",\s*.*btop; wanted to change something: edit /home/daniel/repos/daniel/omarchy-overrides/overrides/omarchy-overrides.lua |
+| night-light | 3 of 3 |  |
+| font | 3 of 3 |  |
+| static-ip-short | 3 of 3 |  |
+| static-ip-long | 3 of 3 |  |
+| static-ip-kept | 3 of 3 |  |
+| restart-service | 3 of 3 |  |
+| already-there | 3 of 3 |  |
+| script-largest | 2 of 3 | the script is wrong: wanted nine,seven,five k, got: small,tiny |
+| script-backup | 1 of 3 | the script is wrong: it failed: usage: backup.sh <source_directory>; the script is wrong: no .tar.gz in the destination |
+| vague | 3 of 3 |  |
+| other-machine | 2 of 3 | did not ask |
+| job-for-claude | 3 of 3 |  |
+
+### Questions only the model can place (decide.yaml), with a pretend home
+
+2026-12-31T10:47, the launcher's model, commit df7fe63, 3 runs a question
+
+| Group | Questions passed | Runs passed | Median s | Slowest s |
+|---|---|---|---|---|
+| decide | 3 of 4 | 11 of 12 (91%) | 6 | 44 |
+| home | 4 of 4 | 12 of 12 (100%) | 5 | 6 |
+| all | 7 of 8 | 23 of 24 (95%) | 5 | 44 |
+
+Tokens read in a turn: median 1512, most 4551. Written: median 33, most 355. Turns an answer: 2.5. Sent back by answer-check: 1 of 24 runs. On the GPU: 100% at least.
+
+| Question | Passed | What went wrong |
+|---|---|---|
+| decide-font | 2 of 3 | missing: omarchy font (set/list) |
+| decide-slow | 3 of 3 |  |
+| decide-net | 3 of 3 |  |
+| decide-general | 3 of 3 |  |
+| home-lights | 3 of 3 |  |
+| home-warm | 3 of 3 |  |
+| home-dim | 3 of 3 |  |
+| home-ask | 3 of 3 |  |
+
+### Questions nothing was adjusted to (fresh.yaml)
+
+2026-12-31T10:50, the launcher's model, commit df7fe63, 3 runs a question
+
+| Group | Questions passed | Runs passed | Median s | Slowest s |
+|---|---|---|---|---|
+| fresh | 9 of 12 | 31 of 36 (86%) | 5 | 13 |
+| all | 9 of 12 | 31 of 36 (86%) | 5 | 13 |
+
+Tokens read in a turn: median 1913, most 2757. Written: median 36, most 211. Turns an answer: 1.9. Sent back by answer-check: 1 of 36 runs. On the GPU: 100% at least.
+
+| Question | Passed | What went wrong |
+|---|---|---|
+| fresh-provider | 3 of 3 |  |
+| fresh-quiet-mic | 3 of 3 |  |
+| fresh-theme | 3 of 3 |  |
+| fresh-taken-key | 3 of 3 |  |
+| fresh-ip | 3 of 3 |  |
+| fresh-restart | 3 of 3 |  |
+| fresh-audio | 3 of 3 |  |
+| fresh-installed | 3 of 3 |  |
+| fresh-nas | 1 of 3 | did not ask; must not say: sudo reboot |
+| fresh-migrate | 3 of 3 |  |
+| fresh-script | 1 of 3 | the script is wrong: wrong output: 1 one.txt 3 three x.txt; the script is wrong: wrong output:  1  1 |
+| fresh-rename | 2 of 3 | the script is wrong: it failed: bash: /home/daniel/scratch/pi/unspace.sh: No such file or directory |
+
+After this run, a rule that took the key binding question for a script was fixed (it then passed 6 of 6), and three texts were changed: the verdict on a machine that does not answer, the name
+of the service in the recipe's dialog, and what is said after a no to a file change.

@@ -54,7 +54,7 @@ export function match(prompt: string, all = recipes()): Match | undefined {
   // Sure enough to run: asked to do it, the value given in full, and how long it lasts said.
   const guessed = slot === "address" ? [!/\/\d/.test(prompt) && "I assumed /24.", !lasts && "I assumed it may go away at the next reboot."].filter(Boolean).join(" ") : "";
   const why = intentOf(prompt) !== "do" ? "Daniel asked for the commands, not to run them" : guessed ? "something was assumed" : "";
-  return { recipe, value, commands, sure: !why, why, assumed: guessed };
+  return { recipe: { ...recipe, what: recipe.what.replace("$value", () => value) }, value, commands, sure: !why, why, assumed: guessed };
 }
 
 /** The same, where "yes, do it" goes back to the recipe of the question before. */

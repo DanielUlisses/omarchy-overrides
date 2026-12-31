@@ -40,7 +40,7 @@ export default function (pi: ExtensionAPI) {
     const answer = await ctx.ui.select(`It ${why}:\n\n  ${what}\n\nAllow?`, ["Yes, once", "Yes, this exact one for the session", "No"]);
     if (answer === "Yes, this exact one for the session") allowed.add(key);
     if (answer?.startsWith("Yes")) return undefined;
-    refused = no(what);
+    refused = /^(write|edit) /.test(what) ? "Daniel said no, so nothing was changed. No more tools for this question. Do not apologize. Answer in a few lines: the file, and what to put in it." : no(what);
     return { block: true, reason: refused };
   }
 

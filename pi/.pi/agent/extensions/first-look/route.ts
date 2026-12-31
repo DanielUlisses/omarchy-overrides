@@ -8,7 +8,7 @@ import { join } from "node:path";
 export type Intent = "explain" | "do" | "script" | "unclear" | "claude";
 
 // Writing a script or a file is work, not a question about this laptop now.
-export const MAKING = /\b(write|create|generate|make|need|want)\b.*\b(script|file|function|program|\w+\.(sh|py))\b|\bscript (the|a|my|this)\b/i;
+export const MAKING = /\b(write|create|generate|make)\b.*\b(script|file|function|program|\w+\.(sh|py))\b|\bscript (the|a|my|this)\b|\b(need|want)\b.{0,20}\bscript\b/i;
 const BIG = /\b(refactor\w*|pull request|open an? PR|codebase|unit tests?|(rewrite|migrate|port) (the|my) (app|module|project|repo)|(whole|entire) (repo\w*|project)|push (the|a|my) branch)\b/i;
 // "restart it", with nothing before it to say what.
 const NOTHING_NAMED = /^\s*(please |can you |could you )*(\w+)( up| off| on| down)? (it|that|this|them)( thing| up| off| on| down| again| now| please)*\s*[.!?]*\s*$|^\s*(it|this|that)( thing)?( is|'s| does)?( not|n't) work(ing|s)?( again| now)?\s*[.!?]*\s*$|^\s*it('s| is)? (broke|broken|failed|crashed|stuck)\s*[.!?]*\s*$/i;

@@ -8,7 +8,7 @@ Form: - `pattern` what to say ($1 is what the pattern caught).
 - `wants a login page` Open http://neverssl.com in the browser and sign in there.
 - `no DHCP` Ask for the address to use: this network gives none by itself.
 - `not connected to any network` Connect with `omarchy network wifi`, or plug the cable in.
-- `nothing answers at (\S+) on` Three things to check, on that machine and not here: is it on, is it on this same network, and is $1 still its address.
+- `nothing answers at (\S+) on` Say why it can be, all three: it is off, it is on another network, or $1 is no longer its address. Nothing to run here: look at that machine.
 - `has the address (\S+), but it does not answer` It is on. Its firewall drops the traffic: look at that machine.
 - `the network works now. Last failure today: (.*)` Say what failed, when, for how long and whose fault, from this line: $1 It is over: nothing to run.
 - `the network works now. No failure` The network is fine, so the trouble is elsewhere. Say so.

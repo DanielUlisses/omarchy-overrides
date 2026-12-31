@@ -1,6 +1,6 @@
 {
   "name": "service-restart",
-  "what": "restart one service",
+  "what": "restart one service: $value",
   "slot": "service",
   "lasts": "once",
   "command": ["service-restart"]

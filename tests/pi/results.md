@@ -267,3 +267,16 @@ failed, and where the sound goes. They are in asked.yaml now, with made-up devic
 
 The one miss of the real ones left out the mount command. One miss of the easier ones was the test's
 own: it read the real theme, which a stand-in for `omarchy` now prevents.
+
+## Slash commands
+
+commands.yaml, made-up texts: 13 of 15, both misses in /translate. With the language read by code
+instead of by the model, /translate then passed 5 of 5. questions.yaml once: 19 of 25; the three
+misses outside scripts and other-machine, asked five times more, passed 14 of 15.
+
+## Copy buttons, start screen and files
+
+questions.yaml once with all of it: 23 of 25, the misses are the two scripts. files.yaml, made-up
+files: 7 of 15 at first (it followed a line inside the file, made up an owner, and sent a rename to
+Claude), then 23 of 24 with the file marked off and the question repeated after it. The miss is
+extra formatting around a right answer.

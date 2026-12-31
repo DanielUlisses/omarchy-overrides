@@ -115,6 +115,8 @@ def ask(q):
             (tmp / "agent/features" / name).mkdir()
             (tmp / "agent/features" / name / "feature.md").write_text(body)
         (tmp / "fake").mkdir()
+        for name, body in (q.get("work") or {}).items():  # files already in its work folder
+            (tmp / "work" / name).write_text(body)
         for name, body in (q.get("fake") or {}).items():
             (tmp / "fake" / name).write_text("#!/bin/bash\n" + body)
             (tmp / "fake" / name).chmod(0o755)

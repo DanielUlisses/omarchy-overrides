@@ -27,6 +27,7 @@ const READ_ONLY_CALLS: RegExp[] = [
   /^bash -n [^\s]+$/,
   /^audio-check( speakers)?$/,
   /^theme-check$/,
+  /^tickets-list( [\w-]+)?$/,
   /^pactl( (-f|--format)[ =]?json)? (info|stat|get-default-(sink|source)|get-(sink|source)-(volume|mute) [\w.@-]+|list( short)?( (sinks|sources|cards|modules|clients|sink-inputs|source-outputs))?( short)?)$/,
   /^(laptop|net)-check( [\w.-]+)?$/,
   /^wiki( --page)?( [\w."'-]+)+$/,

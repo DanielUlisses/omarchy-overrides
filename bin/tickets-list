@@ -1,0 +1,19 @@
+#!/bin/bash
+# Daniel's own open work items, from the secretary's last refresh, one line each. Offline,
+# reads only. tickets-list [client]
+set -uo pipefail
+[[ ${1-} != -* ]] || { sed -n '2,3s/^# *//p' "$0"; exit 0; }
+dir="${SECRETARY_DIR:-$HOME/repos/daniel/secretary}/clients" want=${1-} some=0
+for f in "$dir"/*.cache.json; do
+  [[ -r $f ]] || continue
+  name=${f##*/} name=${name%.cache.json}
+  [[ -z $want || ${want,,} == "$name" ]] || continue
+  some=1
+  at=$(date -d "$(jq -r '.refreshed_at // empty' "$f")" '+%Y-%m-%d %H:%M' 2>/dev/null) || at=""
+  [[ -n $(jq -r '.refreshed_at // empty' "$f") ]] || at="" # an empty date reads as today
+  jq -r --arg n "$name" --arg at "${at:-an unknown time}" '[(.items // [])[] | select(.mine)] as $mine
+    | "## \($n): \($mine | length) open, as of \($at)",
+      ($mine | sort_by(.status, .key)[] | "- \(.key) [\(.status)] \(.summary | gsub("\\s+"; " ") | .[0:90])")' "$f"
+done
+((some)) || { echo "No list for \"${want:-any client}\". Known: $(cd "$dir" 2>/dev/null && ls -- *.cache.json 2>/dev/null | sed 's/\.cache\.json$//' | paste -sd' ')"; exit 1; }
+echo "Fresher: /refresh in the secretary (SUPER + S)."

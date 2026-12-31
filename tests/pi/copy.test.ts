@@ -1,0 +1,21 @@
+// The code blocks of an answer and the row of buttons for them. Copies nothing.
+import { blocks, command, numbered, row } from "../../pi/.pi/agent/extensions/copy/blocks.ts";
+let n = 0;
+const is = (what: string, got: unknown, want: unknown) => { if (JSON.stringify(got) !== JSON.stringify(want)) { n++; console.log("WRONG", what, "| wanted", want, "| got", got); } };
+const F = "```";
+const two = `Run this:\n\n${F}bash\n# why\ndf -h /home\n${F}\n\nor\n\n${F}python title="x"\nfor a in b:\n    print(a)\n\nprint("\`\`\`x")\n${F}\nend`;
+is("two blocks", blocks(two), [{ lang: "bash", code: "# why\ndf -h /home" }, { lang: "python", code: 'for a in b:\n    print(a)\n\nprint("```x")' }]);
+is("in a list", blocks(`1. do\n   ${F}sh\n   ls\n     -l\n   ${F}`), [{ lang: "sh", code: "ls\n  -l" }]);
+is("cut short", blocks(`${F}\nls`), [{ lang: "", code: "ls" }]);
+is("longer fence", blocks(`${F}${F}md\n${F}\nx\n${F}\n${F}${F}`), [{ lang: "md", code: `${F}\nx\n${F}` }]);
+is("none, empty, inline", [blocks("use `ls`"), blocks(`${F}\n\n${F}`), blocks(`${F}ls${F}`)], [[], [], []]);
+is("numbered", numbered(two).match(/\*⧉ \d\*\n```\w+/g), ["*⧉ 1*\n```bash", "*⧉ 2*\n```python"]);
+is("one is not numbered", numbered(`a\n${F}\nx\n${F}`), `a\n${F}\nx\n${F}`);
+is("numbers match", numbered(`${F}\n\n${F}\n${F}\na\n${F}\n${F}\nb\n${F}`).match(/⧉ \d\*\n```\n./g), ["⧉ 1*\n```\na", "⧉ 2*\n```\nb"]);
+for (const [lang, code, want] of [["bash", "# why\ndf -h", "df -h"], ["bash", "$ ls", "ls"], ["bash", "a\nb", ""], ["bash", "a \\", ""], ["python", "x", ""], ["", "omarchy theme set x", "omarchy theme set x"], ["", "{ \"a\": 1 }", ""]] as const) is(`command ${code}`, command({ lang, code }), want);
+const [a, b] = row(blocks(two), 60), flat = (l: typeof a) => l.parts.map((p) => p.text).join("");
+is("row", [flat(a), flat(b)], [" [ copy 1 ]  [ to prompt ]  df -h /home", " [ copy 2 ]  for a in b:"]);
+is("buttons are where they are drawn", a.buttons.map((x) => flat(a).slice(x.from, x.to)), ["[ copy 1 ]", "[ to prompt ]"]);
+for (const w of [20, 45, 80]) is(`fits ${w}`, row(blocks(`${F}bash\necho ${"x".repeat(200)}\n${F}`), w).every((l) => l.buttons[0].to < w && (w < 30 || flat(l).length < w)), true);
+is("at most four", row(Array(9).fill({ lang: "", code: "x" }), 80).length, 4);
+console.log(n ? n + " wrong" : "copying code blocks ok"); process.exit(n ? 1 : 0);

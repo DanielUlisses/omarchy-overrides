@@ -11,12 +11,14 @@ const TRIES = 2;
 
 export default function (pi: ExtensionAPI) {
   let tries = 0, changed = false;
+  let written = false; // a text of its own (a summary, an email): what it says is not about this laptop now
   let paste = "", must = "", never = ""; // what the answer must hold or never may, from a recipe or a feature
-  pi.events.on("pi-local:route", (data) => { ({ paste = "", must = "", never = "" } = data as { paste?: string; must?: string; never?: string }); });
+  pi.events.on("pi-local:route", (data) => { ({ paste = "", must = "", never = "", written = false } = data as { paste?: string; must?: string; never?: string; written?: boolean }); });
   let before: string[] = []; // what was wrong with the answer it was asked to correct
   pi.on("input", async () => { tries = 0; changed = false; before = []; return undefined; });
   pi.on("tool_result", async (event) => {
     if (event.toolName === "omarchy" || event.toolName === "recipe") { if ((event.details as { changed?: boolean } | undefined)?.changed) changed = true; return undefined; }
+    if (/^(Daniel said no|Not run)/.test((event.content as { text?: string }[]).map((c) => c.text ?? "").join(""))) return undefined; // refused: nothing changed
     if (!event.isError && (event.toolName !== "bash" ? !["read", "ask"].includes(event.toolName) : bashReason(String((event.input as { command?: string }).command ?? "")))) changed = true;
     return undefined;
   });
@@ -26,12 +28,12 @@ export default function (pi: ExtensionAPI) {
     const message = last?.type === "message" ? last.message : undefined;
     if (message?.role !== "assistant" || message.stopReason === "aborted" || message.stopReason === "error") return undefined;
     const answer = message.content.map((c) => (c.type === "text" ? c.text : "")).join("\n");
-    const wrong = problems(answer);
+    const wrong = written ? [] : problems(answer);
     const lost = paste.split("\n").some((l) => l.trim() && !l.startsWith("#") && !answer.includes(l.trim()));
     if (lost) wrong.push(`the commands are missing or changed. They are exactly:\n\`\`\`bash\n${paste}\n\`\`\``);
     if (must && !changed && !answer.includes(must)) wrong.push(`it leaves out the fix for this laptop: \`${must}\``);
     if (never && answer.includes(never)) wrong.push(`\`${never}\` is wrong here, it does the opposite. Look at the facts you were given again`);
-    const claim = changed ? "" : falseClaim(answer);
+    const claim = changed || written ? "" : falseClaim(answer);
     if (claim) wrong.push(claim);
     // It sometimes looks things up, or is asked to correct, and then says nothing.
     const silent = !answer.trim();

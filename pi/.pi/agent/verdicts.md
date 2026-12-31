@@ -11,7 +11,7 @@ Form: - `pattern` what to say ($1 is what the pattern caught).
 - `nothing answers at (\S+) on` Say why it can be, all three: it is off, it is on another network, or $1 is no longer its address. Nothing to run here: look at that machine.
 - `has the address (\S+), but it does not answer` It is on. Its firewall drops the traffic: look at that machine.
 - `the network works now. Last failure today: (.*)` Say what failed, when, for how long and whose fault, from this line: $1 It is over: nothing to run.
-- `the network works now. No failure` The network is fine, so the trouble is elsewhere. Say so.
+- `the network works now. No failure` Yes, the network is fine. Say it in one or two sentences, with the numbers, and stop: there is nothing to run and nothing to look up.
 - `memory is SHORT` That is the cause. Name the app that uses the most memory and how much, and tell him to close it, or restart it, first. `laptop-check <its name>` shows how: use the real name.
 - `memory is fine .*CPU is overloaded` The CPU is the cause. Name the app that uses the most of it, and tell him to close or restart it.
 - `memory is fine .*CPU is not overloaded` Say that memory is fine, with the number, and which apps use the most. Nothing needs to be closed.

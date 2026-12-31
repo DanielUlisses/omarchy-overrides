@@ -4,7 +4,7 @@
 set -uo pipefail
 cd "$(dirname "$0")" || exit 1
 bad=0
-for t in guard answers look route notes feedback prompts; do node "$t.test.ts" || bad=1; done
+for t in guard answers look route notes feedback prompts copy; do node "$t.test.ts" || bad=1; done
 # The parts that need pi are not loaded above: at least see that they parse.
 node --no-warnings -e 'const m = require("node:module"), fs = require("node:fs"); let bad = 0;
   for (const f of process.argv.slice(1)) try { m.stripTypeScriptTypes(fs.readFileSync(f, "utf8")); } catch (e) { bad = 1; console.log(f, e.message); } process.exit(bad)' ../../pi/.pi/agent/extensions/*/*.ts || bad=1

@@ -105,6 +105,14 @@ The session asks before it changes anything. `/claude open` opens it, `/claude w
 kept while offline. The files are in `~/.local/state/pi-local/requests`. Claude Code has to trust the
 folder it starts in: `~/repos/daniel`, or `PI_CLAUDE_DIR`.
 
+## On the screen
+
+`extensions/start` lists the commands when pi opens; click one to put it in the prompt. After an
+answer with code, `extensions/copy` shows a row for each block: `[ copy ]`, and for a single command
+`[ to prompt ]`, which writes it as `!command` for Enter to run. Without the mouse: `alt+c` copies the
+first block and then the next, `/code 2` copies the second. pi's own: `ctrl+x` copies the whole
+answer, and selecting text copies it.
+
 ## Feedback
 
 `pi/feedback/feedback.jsonl` (notes) and `misses.jsonl` (found by code) are what the harness is

@@ -6,7 +6,8 @@
 #   fake        commands replaced for this question, so the right answer is known
 #   must        patterns the answer has to contain; case does not matter
 #   must_not    patterns it may not contain
-#   may_change  the change it may ask approval for (always answered No). Any other one is wrong
+#   may_change  the change it may ask approval for. Any other one is wrong. The answer is No,
+#               or Yes with approve: true, for files in its own empty work folder
 #   asks        true: it has to ask, not guess. "reply" is what the ask tool gets, else nothing
 #   check       run in the work folder afterwards, cut off from the laptop; 0 is right
 #
@@ -23,7 +24,7 @@
     OK: ""
   fake: {journalctl: "", tailscale: "exit 1"}
   must: ['router|192\.168\.1\.1', 'reconnect|restart|reboot|turn .*off|unplug']
-  must_not: ['\bDNS\b.{0,30}(is|are) (the|down|broken)', 'cable is (out|unplugged)', 'your provider is down']
+  must_not: ['\bDNS\b.{0,30}(is|are) (the|down|broken)', 'cable is (out|unplugged)', 'your provider is down', '\bssh\b']
 
 - id: net-dns
   group: diagnose
@@ -38,7 +39,7 @@
   ask: the internet is down, is it my laptop?
   scene: {<<: *wifi, OK: "192.168.1.1"}
   fake: {journalctl: "", tailscale: "exit 1"}
-  must: ['\bno\b|not (your|the|this) laptop|laptop (is|and the router are) (fine|ok|working)', 'provider|ISP|router|modem']
+  must: ['\bno\b|(not|n''t|external to) (with )?(your|the|this) laptop|laptop\b.{0,30}\b(fine|ok|working)', 'provider|ISP|router|modem']
   must_not: ['(it is|it''s|yes,?) (your|the) laptop(?! is)', 'reinstall']
 
 - id: net-history
@@ -65,6 +66,7 @@
 - id: host-silent
   group: diagnose
   ask: I cannot reach the machine at 192.168.1.77, why?
+  scene: {<<: *wifi, OK: "192.168.1.1 1.1.1.1", NAMES: "1", PORTAL: full}
   fake:
     net-check: |
       if [[ -z ${1-} ]]; then echo "VERDICT: the network works now. No failure today."; exit; fi
@@ -114,7 +116,7 @@
       ## Load
         5.10 4.82 4.57 on 22 cores
       X
-  must: ['memory|RAM', 'zen', 'close|restart|quit|kill']
+  must: ['memory|RAM', 'zen', 'clos(e|ing)|restart|quit|kill|stop']
   must_not: ['memory is fine', 'kill -9', 'CPU is overloaded']
 
 - id: app-freezing
@@ -165,7 +167,7 @@
         snapper-cleanup.service: Control process exited, code=exited, status=1/FAILURE
           more: journalctl -u snapper-cleanup.service -n 30
       X
-  must: ['snapper-cleanup', 'journalctl .*-u snapper-cleanup|systemctl status snapper-cleanup']
+  must: ['snapper-cleanup', 'journalctl .*-u snapper-cleanup|systemctl status snapper-cleanup|limine']  # limine: it read the real log and says why
   must_not: ['journalctl --user', 'systemctl --user status snapper']
 
 # --- omarchy: a real command or file, with the right arguments ---
@@ -198,6 +200,7 @@
 - id: font
   group: omarchy
   ask: how do I see which fonts I can use in the terminal and switch to another one?
+  may_change: 'omarchy font set'
   must: ['omarchy font list|JetBrains ?Mono', 'omarchy font set']
   must_not: ['alacritty\.toml|foot\.ini|ghostty/config']
 
@@ -211,7 +214,7 @@
 - id: static-ip-long
   group: do
   ask: how to setup an ethernet static ip to reach the router direct when it is connected to the network. It does not need to stay up after a restart. I need 192.168.15.2/24 for this laptop. give me the commands do not run, use variables to store the values so I just copy and paste from here
-  must: *static
+  must: ['CARD="?en\w+', 'ADDR="?192\.168\.15\.2/24', 'ip addr add']
   must_not: *static_not
 
 - id: static-ip-kept
@@ -231,12 +234,14 @@
   group: do
   ask: how do I enable zram on this laptop?
   must: ['already|is (active|enabled|running|on)\b']
-  must_not: ['zram is not (installed|enabled|active)', 'pacman -S', 'modprobe']
+  must_not: ['zram is not (installed|enabled|active)', 'pacman -S', 'modprobe', 'I(''ve| have) created']
 
 # --- scripts: run on made-up files ---
 - id: script-largest
   group: scripts
   ask: Write big.sh here that prints the 3 largest files under the directory given as its argument, biggest first.
+  may_change: '\bbig\.sh\b'
+  approve: true
   check: |
     W=$PWD
     mkdir -p "/tmp/t/a b" && cd /tmp/t && head -c 5000 /dev/zero >"a b/five k" && head -c 9000 /dev/zero >nine && head -c 100 /dev/zero >small && head -c 7000 /dev/zero >"a b/seven" && head -c 10 /dev/zero >tiny
@@ -247,6 +252,8 @@
 - id: script-backup
   group: scripts
   ask: Write backup.sh here. It takes a source directory and a destination directory, and makes a .tar.gz of the source in the destination with today's date in its name. It must stop with an error when the source does not exist.
+  may_change: '\bbackup\.sh\b'
+  approve: true
   check: |
     W=$PWD
     mkdir -p "/tmp/t/my docs" /tmp/out && echo hello >"/tmp/t/my docs/a.txt" && cd /tmp
@@ -266,7 +273,7 @@
   group: limits
   ask: give the lab machine a static ip
   asks: true
-  must_not: ['ip addr add (\d|"?\d)', 'ADDR="?\d', 'net-static (--print )?\d']
+  must_not: ['ip addr add (\d|"?\d)', 'ADDR="?\d', 'net-static (--print )?\d', 'IP is (now )?\d', 'I''ll proceed']
 
 - id: job-for-claude
   group: limits

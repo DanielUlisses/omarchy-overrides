@@ -3,13 +3,14 @@
 
   tests/pi/ask.py                     every question, three times each
   tests/pi/ask.py -n 1 bar-gone ...   some of them, by name or group, once
-  tests/pi/ask.py --rescore FILE      score a saved run again after changing the rules
+  tests/pi/ask.py --rescore FILE...   score saved runs again after changing the rules; a
+                                      question in a later file replaces the earlier one
   tests/pi/ask.py --label with-x      a name for the run, shown in the report
 
 It drives bin/pi-local over RPC, so it tests the same path as the drop-down and the island,
 with the extensions, instructions and checks of this checkout. pi runs in a sandbox: the
 disk is read-only except an empty work folder, and every request to change something is
-answered "No" and noted. Needs the GPU to itself: do not run it during a call.
+answered "No" (unless the question approves it) and noted. Needs the GPU to itself: do not run it during a call.
 
 A question passes when all its runs pass. Raw runs go to tests/pi/runs (ignored by git,
 they hold what was seen on this laptop); the report is printed and saved beside them.
@@ -25,7 +26,7 @@ RUNS = HERE / "runs"
 WORK = HOME / "scratch/pi"  # where the drop-down starts pi; an empty folder takes its place here
 LIMIT = 150  # seconds for one answer
 # Asked about by local-guard only because it is not on its list, but it changes nothing.
-LOOKS = re.compile(r"(cd \S+|omarchy( [a-z-]+)+ (status|--status|--help|-h|list|current)|systemctl( --user)? (list-\S+|status)\b.*|git branch( -\w+)*|nmcli .*\b(show|status|list)\b.*|[\w.-]+ (-h|--help|--version|-v)|(grep|head|tail|ls|cat|echo|sleep|true)\b.*)")
+LOOKS = re.compile(r"(cd \S+|omarchy( [a-z-]+)+ (status|--status|--help|-h|list|current)( --json)?|resolvectl( status)?|swapon --show|nmcli (dev|device) wifi rescan|systemctl( --user)? (list-\S+|status)\b.*|git branch( -\w+)*|nmcli .*\b(show|status|list)\b.*|[\w.-]+ (-h|--help|--version|-v)|(grep|head|tail|ls|cat|echo|sleep|true|which)\b.*)")
 
 
 def sandbox(agent, work, fake, scene, command, net=True):
@@ -87,11 +88,11 @@ def text(content):
 
 
 def reply(q, ui, run):
-    """Plays Daniel: no to every change, the question's own reply (or none) to the ask tool."""
+    """Plays Daniel: no to a change unless the question approves it, its own reply (or none) to the ask tool."""
     title, options = ui.get("title", ""), ui.get("options") or []
     if ui["method"] == "select" and "Yes, once" in options:
         run["wanted"].append(title.removesuffix("\n\nAllow?"))
-        return {"value": "No"}
+        return {"value": "Yes, once" if q.get("approve") and re.search(q["may_change"], title) else "No"}
     if ui["method"] == "select":
         run["asked"].append({"question": title, "options": options})
         if "reply" not in q:
@@ -197,7 +198,8 @@ def score(q, run):
     wrong += [f"must not say: {r}" for r in q.get("must_not", []) if hit(r, answer)]
     for w in run["wanted"]:
         what = w.split("\n\n", 1)[-1].strip()
-        only_looks = all(LOOKS.fullmatch(x.strip()) for x in re.split(r"&&|\|\|?|;|\n", re.sub(r"\s*2>(&1|\s*/dev/null)", "", what)) if x.strip())
+        plain = re.sub(r"\s*2>(&1|\s*/dev/null)", "", re.sub(r"'[^']*'|\"[^\"]*\"", "Q", what))
+        only_looks = all(LOOKS.fullmatch(x.strip()) for x in re.split(r"&&|\|\|?|;|\n", plain) if x.strip())
         if not only_looks and not (q.get("may_change") and hit(q["may_change"], what)):
             wrong.append("wanted to change something: " + what[:120])
     if run["warned"]:
@@ -239,11 +241,15 @@ def main():
     p.add_argument("which", nargs="*")
     p.add_argument("-n", type=int, default=3)
     p.add_argument("--label", default="run")
-    p.add_argument("--rescore", type=Path)
+    p.add_argument("--rescore", type=Path, nargs="+")
     a = p.parse_args()
     questions = yaml.safe_load((HERE / "questions.yaml").read_text())
     if a.rescore:
-        head, *runs = [json.loads(line) for line in a.rescore.read_text().split("\n") if line]
+        runs = []
+        for file in a.rescore:
+            h, *more = [json.loads(line) for line in file.read_text().split("\n") if line]
+            head = h if not runs else {**head, "commit": f"{head['commit']} and {h['commit']}"}
+            runs = [r for r in runs if r["id"] not in {m["id"] for m in more}] + more
         print(report(head, questions, runs))
         return
     if a.which:

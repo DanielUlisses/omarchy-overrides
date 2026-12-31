@@ -1,4 +1,4 @@
-What to tell Daniel for each verdict of net-check, laptop-check and audio-check. The model
+What to tell Daniel for each verdict of net-check, laptop-check, audio-check and theme-check. The model
 gets only the lines that match what the checks just said: given all of them, it mixes them.
 Form: - `pattern` what to say ($1 is what the pattern caught).
 
@@ -18,4 +18,10 @@ Form: - `pattern` what to say ($1 is what the pattern caught).
 - `is MUTED on this laptop. Unmute: (.*)` The microphone is muted here. The command, letter for letter: `$1`
 - `is almost silent, at (\S+). Raise it: (.*)` The microphone is at $1. The command, letter for letter: `$2`
 - `MUTED for one app` Unmute it in that app, or in the volume mixer.
+- `sound goes to (.*), which is MUTED\. Unmute: (.*)` The sound goes to $1, and it is muted. The command, letter for letter: `$2`
+- `sound goes to (.*), almost silent, at (\S+)\. Raise: (.*)` The sound goes to $1, at only $2. The command, letter for letter: `$3`
+- `sound goes to (.*), at (\S+) and not muted` Say where the sound goes now: $1. Whoever listens anywhere else hears nothing. Then name the other speakers from the list, and give the whole `pactl set-default-sink` line of the one he means, letter for letter. That is all.
+- `theme in use is (.*)\. No problem` The theme is $1, and the log of theme switches holds no problem.
+- `theme in use is (.*)\. The switch of (.*) was not fully applied: (\S+) failed, because (\S+) is not mounted, and it still is not\. Mount: (.*)` The theme is $1. At $2 the part `$3` failed, because $4 is not mounted. It still is not, and $4 holds what starts the laptop, so mount it before any update. First `$5`, then `omarchy theme set "$1"`.
+- `theme in use is (.*)\. The switch of (.*) was not fully applied: (.*) failed(.*)` The theme is $1. At $2 this part failed: $3$4. To try again: `omarchy theme set "$1"`.
 - `sound service does not answer` `omarchy restart audio`

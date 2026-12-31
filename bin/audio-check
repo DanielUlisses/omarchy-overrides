@@ -1,8 +1,9 @@
 #!/bin/bash
 # The microphone and the speaker in use, for a small local model or a person in a call:
 # which ones, muted or not, how loud, and which apps use them. Records nothing.
+# audio-check speakers: the verdict is on the sound that comes out, not on the microphone.
 set -uo pipefail
-[[ ${1-} != -* ]] || { sed -n '2,3s/^# *//p' "$0"; exit 0; }
+[[ ${1-} != -* ]] || { sed -n '2,4s/^# *//p' "$0"; exit 0; }
 info=$(timeout 3 pactl -f json info 2>/dev/null) || { echo "VERDICT: the sound service does not answer. Restart it: omarchy restart audio"; exit 0; }
 in=$(jq -r .default_source_name <<<"$info") out=$(jq -r .default_sink_name <<<"$info")
 sources=$(pactl -f json list sources 2>/dev/null) sinks=$(pactl -f json list sinks 2>/dev/null)
@@ -10,6 +11,19 @@ taking=$(pactl -f json list source-outputs 2>/dev/null) playing=$(pactl -f json 
 level='(.volume | to_entries[0].value.value_percent)'
 read -r mute vol name < <(jq -r --arg n "$in" ".[] | select(.name == \$n) | \"\(.mute) \($level) \(.description)\"" <<<"$sources")
 apps() { jq -r --argjson dev "$2" --arg word "$3" '.[] | (.source // .sink) as $id | "  \(.properties["application.name"] // .properties["node.name"] // "an app") \($word) \(first($dev[] | select(.index == $id) | .description) // "an unknown device")\(if .mute then ", MUTED for this app" else "" end)"' <<<"$1" | sort | uniq -c | sed 's/^ *1 /  /'; }
+
+if [[ ${1-} == speakers ]]; then
+  IFS=$'\t' read -r mute vol name < <(jq -r --arg n "$out" ".[] | select(.name == \$n) | [.mute, $level, .description] | @tsv" <<<"$sinks")
+  # A screen that is not plugged in is no place to send sound to.
+  others=$(jq -r --arg n "$out" ".[] | select(.name != \$n and ((.ports | length) == 0 or any(.ports[]; .availability != \"not available\"))) | \"  \(.description), \($level)\(if .mute then \", MUTED\" else \"\" end)   to use it: pactl set-default-sink \(.name)\"" <<<"$sinks")
+  if [[ -z ${name-} || $out == auto_null ]]; then echo "VERDICT: no speaker is selected. Plug it in, or pick one of those below."
+  elif [[ $mute == true ]]; then echo "VERDICT: the sound goes to $name, which is MUTED. Unmute: pactl set-sink-mute @DEFAULT_SINK@ 0"
+  elif ((${vol%\%} < 20)); then echo "VERDICT: the sound goes to $name, almost silent, at $vol. Raise: pactl set-sink-volume @DEFAULT_SINK@ 70%"
+  else echo "VERDICT: the sound goes to $name, at $vol and not muted. It comes out there and nowhere else."; fi
+  echo "## Other speakers, not in use now"; echo "${others:-  none}"
+  echo "## Apps playing now"; a=$(apps "$playing" "$sinks" plays\ on); echo "${a:-  none}"
+  exit 0
+fi
 
 if [[ -z ${name-} || $in == *.monitor ]]; then echo "VERDICT: no microphone is selected. Plug it in, or pick one of those below."
 elif [[ $mute == true ]]; then echo "VERDICT: the microphone ($name) is MUTED on this laptop. Unmute: pactl set-source-mute @DEFAULT_SOURCE@ 0"

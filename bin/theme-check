@@ -1,0 +1,17 @@
+#!/bin/bash
+# The Omarchy theme in use, and what went wrong at the last theme switch that had a
+# problem, for a small local model or a person. Reads only.
+set -uo pipefail
+[[ ${1-} != -* ]] || { sed -n '2,3s/^# *//p' "$0"; exit 0; }
+log="$HOME/.local/state/omarchy/theme-set.log"
+now=$(omarchy theme current 2>/dev/null) now=${now:-unknown}
+failed=$(sed -n 's/^Theme retint failed: *//p' "$log" 2>/dev/null | tail -1)
+if [[ -z $failed ]]; then echo "VERDICT: the theme in use is $now. No problem in the log of theme switches."; exit 0; fi
+why=$(grep -v '^Theme retint failed' "$log" | grep -v '^ *$' | tail -1)
+at=$(date -r "$log" '+%b %-d, %H:%M')
+place=$(sed -nE 's/.*the ESP at (\S+) is not mounted.*/\1/p' <<<"$why")
+echo -n "VERDICT: the theme in use is $now. The switch of $at was not fully applied: $failed failed"
+if [[ -n $place ]] && ! mountpoint -q "$place"; then echo ", because $place is not mounted, and it still is not. Mount: sudo mount $place"
+elif [[ -n $place ]]; then echo ", because $place was not mounted. It is mounted now. Again: omarchy theme set \"$now\""
+else echo ". Reason: ${why:-none in the log}"; fi
+echo "## Log ($log)"; tail -6 "$log" | sed 's/^/  /'

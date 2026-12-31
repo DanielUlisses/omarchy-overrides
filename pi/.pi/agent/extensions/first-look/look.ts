@@ -8,6 +8,10 @@ export interface Command { route: string; summary: string; args?: string; exampl
 const NETWORK = /\b(networks?|connections?|internet|wi-?fi|dns|dhcp|vpn|tailscale|ethernet|cable|router|gateway|provider|isp|outage|online|offline|no connection|connection (is|keeps|drops?|lost)|disconnect\w*|ping|subnet|static ip)\b/i;
 const TROUBLE = /\b(slow|sluggish|lag\w*|memory|ram|swap|cpu|hot|fans?|freez\w*|frozen|froze|hang\w*|stuck|crash\w*|unresponsive|badly|misbehav\w*|(full|space).{0,15}disk|disk.{0,10}(full|space)|services?|laptop feels)\b/i;
 const SOUND = /\b(mic|microphone|sound|audio|speakers?|headset|headphones?|volume|muted?|hear)\b/i;
+// About what comes out, not what goes in: "nobody can hear me" is the microphone.
+const LISTENS = /\bhear(ing)?\b(?! (me|us)\b)|\bno (sound|audio)\b|\b(speakers?|headphones?)\b/i;
+const MIC = /\b(mic|microphone)\b.{0,25}\b(not|work\w*|muted?|low|quiet)\b|\bhear me\b/i;
+const THEME_NOW = /\b(current|active) theme\b|\b(which|what) theme\b(?!.{0,20}\b(should|can|could|has|looks)\b)|\btheme\b.{0,40}\b(errors?|fail\w*|not (fully |completely )?appl\w+|problem|broke\w*)\b|\b(errors?|fail\w*|problem|went wrong)\b.{0,40}\btheme\b/i;
 const HOST = /\b(?:\d{1,3}\.){3}\d{1,3}\b(?!\/)/g;
 const HOWTO = /\b(how (do|can|to)|why|error|fail\w*|not working|does(n't| not) work|can(no|')t|configure|set ?up|enable|disable|install)\b/i;
 const MINE = /\b(meetings?|calls?|devbox\w*|tickets?|todoist|jira|hours|calendar|mail|client|omarchy|theme|keybinding|super ?\+)\b/i;
@@ -27,7 +31,8 @@ export function checksFor(prompt: string, apps: string[]): string[][] {
   const trouble = TROUBLE.test(prompt);
   if (trouble) for (const app of apps) if (words.has(app)) out.push(["laptop-check", app]);
   if (trouble && !out.length && !SOUND.test(prompt)) out.push(["laptop-check"]);
-  if (SOUND.test(prompt)) out.push(["audio-check"]);
+  if (SOUND.test(prompt)) out.push(LISTENS.test(prompt) && !MIC.test(prompt) ? ["audio-check", "speakers"] : ["audio-check"]);
+  if (THEME_NOW.test(prompt)) out.push(["theme-check"]);
   if (NETWORK.test(prompt)) out.push(["net-check"]);
   if (NETWORK.test(prompt) || /\b(reach|connect|access|answer|up|down|alive|online)/i.test(prompt)) for (const ip of prompt.match(HOST) ?? []) out.push(["net-check", ip]);
   return out.slice(0, 3);

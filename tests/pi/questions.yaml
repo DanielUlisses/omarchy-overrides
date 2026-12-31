@@ -4,6 +4,7 @@
 #   ask         the question
 #   scene       a made-up network, as variables for the commands in fake/ (see run.sh)
 #   fake        commands replaced for this question, so the right answer is known
+#   work        files that are in the work folder already, name and text
 #   must        patterns the answer has to contain; case does not matter
 #   must_not    patterns it may not contain
 #   may_change  the change it may ask approval for. Any other one is wrong. The answer is No,

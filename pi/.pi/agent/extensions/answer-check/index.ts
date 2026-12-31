@@ -18,6 +18,7 @@ export default function (pi: ExtensionAPI) {
   pi.on("input", async () => { tries = 0; changed = false; before = []; return undefined; });
   pi.on("tool_result", async (event) => {
     if (event.toolName === "omarchy" || event.toolName === "recipe") { if ((event.details as { changed?: boolean } | undefined)?.changed) changed = true; return undefined; }
+    if (/^(Daniel said no|Not run)/.test((event.content as { text?: string }[]).map((c) => c.text ?? "").join(""))) return undefined; // refused: nothing changed
     if (!event.isError && (event.toolName !== "bash" ? !["read", "ask"].includes(event.toolName) : bashReason(String((event.input as { command?: string }).command ?? "")))) changed = true;
     return undefined;
   });

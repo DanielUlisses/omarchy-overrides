@@ -90,6 +90,6 @@ export class Limits {
 
 /** An answer that says something was done, when nothing that changes anything ran. */
 export function falseClaim(answer: string): string {
-  const m = answer.match(/\b(I(?:'ve| have)? (?:just |now |already )?(?:ran|restarted|fixed|killed|stopped|started|changed|applied|updated|installed|enabled|disabled|edited|added|removed|set)\b[^.\n]{0,60}|should now be (?:back|working|fixed)\b)/i);
+  const m = answer.match(/\b(I(?:'ve| have)? (?:just |now |already )?(?:ran|restarted|fixed|killed|stopped|started|changed|applied|updated|installed|enabled|disabled|edited|added|removed|set|renamed|moved|copied|deleted|created|saved)\b[^.\n]{0,60}|(?:command|script) (?:has been|was) (?:executed|run) successfully|should now be (?:back|working|fixed)\b)/i);
   return m ? `it says "${m[1].trim()}", but nothing was changed: say what Daniel should run instead` : "";
 }

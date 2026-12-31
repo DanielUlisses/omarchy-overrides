@@ -273,3 +273,10 @@ own: it read the real theme, which a stand-in for `omarchy` now prevents.
 commands.yaml, made-up texts: 13 of 15, both misses in /translate. With the language read by code
 instead of by the model, /translate then passed 5 of 5. questions.yaml once: 19 of 25; the three
 misses outside scripts and other-machine, asked five times more, passed 14 of 15.
+
+## Copy buttons, start screen and files
+
+questions.yaml once with all of it: 23 of 25, the misses are the two scripts. files.yaml, made-up
+files: 7 of 15 at first (it followed a line inside the file, made up an owner, and sent a rename to
+Claude), then 23 of 24 with the file marked off and the question repeated after it. The miss is
+extra formatting around a right answer.

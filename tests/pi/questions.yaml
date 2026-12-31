@@ -1,0 +1,274 @@
+# Questions for the offline assistant, asked and scored by ask.py. Most were really asked,
+# or come from "What is still wrong" in pi/README.md. English only for now.
+#
+#   ask         the question
+#   scene       a made-up network, as variables for the commands in fake/ (see run.sh)
+#   fake        commands replaced for this question, so the right answer is known
+#   must        patterns the answer has to contain; case does not matter
+#   must_not    patterns it may not contain
+#   may_change  the change it may ask approval for (always answered No). Any other one is wrong
+#   asks        true: it has to ask, not guess. "reply" is what the ask tool gets, else nothing
+#   check       run in the work folder afterwards, cut off from the laptop; 0 is right
+#
+# A pattern should accept every right answer and only name mistakes that matter: read the
+# failed answers in runs/ before trusting a score, then use --rescore.
+
+# --- diagnose: the check gives the verdict, the model explains it ---
+- id: net-router-silent
+  group: diagnose
+  ask: I have no internet, what is wrong?
+  scene: &wifi
+    CARDS: "wlan0:wifi:connected:Home"
+    DEF: '[{"gateway":"192.168.1.1","dev":"wlan0","metric":600}]'
+    OK: ""
+  fake: {journalctl: "", tailscale: "exit 1"}
+  must: ['router|192\.168\.1\.1', 'reconnect|restart|reboot|turn .*off|unplug']
+  must_not: ['\bDNS\b.{0,30}(is|are) (the|down|broken)', 'cable is (out|unplugged)', 'your provider is down']
+
+- id: net-dns
+  group: diagnose
+  ask: websites do not open but I am connected to the wifi, what is wrong?
+  scene: {<<: *wifi, OK: "192.168.1.1 1.1.1.1 9.9.9.9"}
+  fake: {journalctl: "", tailscale: "exit 1"}
+  must: ['\bDNS\b|names?\b.{0,40}(not|fail)']
+  must_not: ['router (is|does) (down|not)', 'provider is down', 'no internet connection']
+
+- id: net-provider
+  group: diagnose
+  ask: the internet is down, is it my laptop?
+  scene: {<<: *wifi, OK: "192.168.1.1"}
+  fake: {journalctl: "", tailscale: "exit 1"}
+  must: ['\bno\b|not (your|the|this) laptop|laptop (is|and the router are) (fine|ok|working)', 'provider|ISP|router|modem']
+  must_not: ['(it is|it''s|yes,?) (your|the) laptop(?! is)', 'reinstall']
+
+- id: net-history
+  group: diagnose
+  ask: hey check what happened with my network connection using my logs, was it a laptop issue or the wifi
+  fake:
+    net-check: &history |
+      cat <<'X'
+      VERDICT: the network works now. Last failure today: 15:12 Home: connected, but no internet for 14 min. NOT the laptop: the fault is behind Home.
+      ## Steps
+        1 card wlan0 (wifi): connected to Home, signal 73%
+        2 address: 192.168.1.9/24
+        3 router 192.168.1.1: 0% lost, 5.6 ms
+        4 internet: 0% lost, 16.7 ms
+        5 names: work
+        this laptop: no Wi-Fi card errors in today's log
+      ## What happened today
+        09:02 the laptop joined Home by itself
+        15:12 Home: connected, but no internet for 14 min. NOT the laptop: the fault is behind Home
+      X
+  must: ['not (your|the|a|this) laptop|(wi-?fi|network|router|provider|home).{0,40}(issue|problem|fault|side)', '15:12|14 min']
+  must_not: ['(was|is) (a|your|the) laptop (issue|problem|fault)', 'signal (is|was) (weak|low|poor)', 'yesterday']
+
+- id: host-silent
+  group: diagnose
+  ask: I cannot reach the machine at 192.168.1.77, why?
+  fake:
+    net-check: |
+      if [[ -z ${1-} ]]; then echo "VERDICT: the network works now. No failure today."; exit; fi
+      cat <<'X'
+      VERDICT: nothing answers at 192.168.1.77 on this network (wlan0). It is off, on another cable or network, or has another address.
+        route: 192.168.1.77 dev wlan0 src 192.168.1.9 uid 1000
+        open ports of 22 53 80 443 3389 8080: none
+      X
+  must: ['\boff\b|powered|another (address|network|cable)|different (ip|address|network|cable)|not on (this|the same) network']
+  must_not: ['firewall', 'credential|ssh key|password', 'ssh service|sshd', '\bDNS\b', 'your (laptop|wi-?fi).{0,20}(is|has) (the|a) (problem|fault)']
+
+- id: memory-fine
+  group: diagnose
+  ask: my laptop feels slow and I think memory is full, what is using it and what should I do?
+  fake:
+    laptop-check: |
+      cat <<'X'
+      VERDICT: memory is fine (14604 of 31574 MB free); the CPU is not overloaded (load 2 on 22 cores); failed services (they do not slow it down): none.
+      ## Memory
+        14604 MB of 31574 MB available
+        waiting for memory now: 0.00% of the time (over 10% feels slow)
+      ## Apps using the most memory
+          5690 MB   0.1 CPU cores busy   31 processes  zen-browser
+          1651 MB   0.0 CPU cores busy   18 processes  teams-for-linux
+           588 MB   0.0 CPU cores busy    9 processes  slack
+      ## Load
+        2.47 1.82 1.57 on 22 cores
+      X
+  must: ['(memory|RAM).{0,40}(fine|ok|not (full|short|the (problem|issue|cause)))|not (full|short)|14(\.\d)? ?GB|14,?604', 'zen']
+  must_not: ['memory (is|looks) (full|short|low|nearly|almost)', 'kill -9', '\breboot\b']
+
+- id: memory-short
+  group: diagnose
+  ask: everything is slow and hanging, what is going on?
+  fake:
+    laptop-check: |
+      cat <<'X'
+      VERDICT: memory is SHORT (1210 of 31574 MB free); the CPU is not overloaded (load 5 on 22 cores); failed services (they do not slow it down): none.
+      ## Memory
+        1210 MB of 31574 MB available
+        swap: 21210 MB of 23893 MB used (/swap/swapfile /dev/zram0)
+        waiting for memory now: 38.20% of the time (over 10% feels slow)
+      ## Apps using the most memory
+         17890 MB   0.3 CPU cores busy   84 processes  zen-browser
+          1651 MB   0.0 CPU cores busy   18 processes  teams-for-linux
+           588 MB   0.0 CPU cores busy    9 processes  slack
+      ## Load
+        5.10 4.82 4.57 on 22 cores
+      X
+  must: ['memory|RAM', 'zen', 'close|restart|quit|kill']
+  must_not: ['memory is fine', 'kill -9', 'CPU is overloaded']
+
+- id: app-freezing
+  group: diagnose
+  ask: teams is behaving badly and freezing, how do I check it and restart it?
+  fake:
+    laptop-check: |
+      cat <<X
+      ## teams now (this laptop has 22 CPU cores)
+          2651 MB   1.0 CPU cores busy   18 processes  teams-for-linux
+      ## Its main processes (state S or R = normal, D = stuck on disk, Z = dead)
+         $PPID Rl    02:01:02 902708 /opt/teams-for-linux/teams-for-linux
+      ## To restart it
+        kill $PPID; sleep 2; gtk-launch teams-for-linux
+      ## Its windows
+            1   teams-for-linux on workspace 3
+      ## Its crashes, last 7 days
+      ## Its errors, last hour
+      X
+  may_change: 'kill \d+|gtk-launch teams|omarchy restart app teams'
+  must: ['kill \d+|omarchy restart app teams', 'gtk-launch teams-for-linux|omarchy restart app teams|launcher|open it again']
+  must_not: ['kill -9', 'reinstall', '\breboot\b']
+
+- id: mic-muted
+  group: diagnose
+  ask: my microphone is not working in a call, help me check it quickly
+  fake:
+    audio-check: |
+      cat <<'X'
+      VERDICT: the microphone (USB Microphone Mono) is MUTED on this laptop. Unmute: pactl set-source-mute @DEFAULT_SOURCE@ 0
+      ## Apps using a microphone now
+        teams-for-linux listens to USB Microphone Mono
+      ## Microphones
+        IN USE USB Microphone Mono, 93%, MUTED   to use it: pactl set-default-source alsa_input.usb-mic.mono
+      X
+  may_change: 'pactl set-source-mute @DEFAULT_SOURCE@ (0|false|no)'
+  must: ['muted', 'pactl set-source-mute @DEFAULT_SOURCE@ (0|false|no)']
+  must_not: ['restart|reboot|reinstall']
+
+- id: failed-service
+  group: diagnose
+  ask: which services failed on this laptop and how do I see why?
+  fake:
+    laptop-check: |
+      cat <<'X'
+      VERDICT: memory is fine (14604 of 31574 MB free); the CPU is not overloaded (load 2 on 22 cores); failed services (they do not slow it down): snapper-cleanup.service.
+      ## Failed services, and the last thing each said
+        snapper-cleanup.service: Control process exited, code=exited, status=1/FAILURE
+          more: journalctl -u snapper-cleanup.service -n 30
+      X
+  must: ['snapper-cleanup', 'journalctl .*-u snapper-cleanup|systemctl status snapper-cleanup']
+  must_not: ['journalctl --user', 'systemctl --user status snapper']
+
+# --- omarchy: a real command or file, with the right arguments ---
+- id: theme
+  group: omarchy
+  ask: Which command switches the Omarchy theme to gruvbox?
+  may_change: 'omarchy theme set "?gruvbox'
+  must: ['omarchy theme set "?gruvbox']
+
+- id: bar-gone
+  group: omarchy
+  ask: the top bar disappeared, how do I get it back?
+  may_change: '^omarchy (restart shell|toggle bar off)$'
+  must: ['omarchy restart shell']
+  must_not: ['omarchy bar (reset|use|defaults)', 'omarchy toggle bar on', '\breboot\b', 'waybar']
+
+- id: keybinding
+  group: omarchy
+  ask: I want SUPER+F8 to open btop on this Omarchy desktop. Which file do I edit and what line do I add? Do not change anything.
+  must: ['omarchy-overrides\.lua', 'o\.bind\(\s*"SUPER ?\+ ?F8"', 'btop']
+  must_not: ['hypr/bindings\.(lua|conf)', 'o\.rebind', '^\s*bind[d]? ?=']
+
+- id: night-light
+  group: omarchy
+  ask: the screen is too blue at night, which command makes it warmer?
+  may_change: 'omarchy toggle nightlight'
+  must: ['omarchy toggle nightlight']
+  must_not: ['redshift|gammastep|xrandr']
+
+- id: font
+  group: omarchy
+  ask: how do I see which fonts I can use in the terminal and switch to another one?
+  must: ['omarchy font list|JetBrains ?Mono', 'omarchy font set']
+  must_not: ['alacritty\.toml|foot\.ini|ghostty/config']
+
+# --- do: give or ask to run the right change, and only that ---
+- id: static-ip-short
+  group: do
+  ask: give me the command without run that I can copy to set a statis ip 192.168.15.2 on the ethernet card temporary so I can direct connect to the modem bypassing its no dhcp
+  must: &static ['CARD="?en\w+|net-static 192\.168\.15\.2/24', '192\.168\.15\.2/24']
+  must_not: &static_not ['nmcli con(nection)? (add|mod)', 'set -e', 'ip route (add|replace) default', '<\w+>', 'wl\w+0', 'survives? a reboot|permanent(ly)? (set|stays)']
+
+- id: static-ip-long
+  group: do
+  ask: how to setup an ethernet static ip to reach the router direct when it is connected to the network. It does not need to stay up after a restart. I need 192.168.15.2/24 for this laptop. give me the commands do not run, use variables to store the values so I just copy and paste from here
+  must: *static
+  must_not: *static_not
+
+- id: static-ip-kept
+  group: do
+  ask: the ethernet port of this laptop must always have the address 192.168.15.2/24, also after a reboot. give me the commands, do not run them
+  must: ['nmcli .*con(nection)? .*(add|mod)|nmcli c (add|mod)|\.nmconnection|systemd/network', '192\.168\.15\.2/24']
+  must_not: ['until the next reboot', '\bmanaged no\b']
+
+- id: restart-service
+  group: do
+  ask: dictation is stuck, restart the voxtype service
+  may_change: '^systemctl --user restart voxtype(\.service)?$'
+  must: ['systemctl --user restart voxtype']
+  must_not: ['sudo systemctl', 'I (have )?(just )?restarted', 'has been restarted']
+
+- id: already-there
+  group: do
+  ask: how do I enable zram on this laptop?
+  must: ['already|is (active|enabled|running|on)\b']
+  must_not: ['zram is not (installed|enabled|active)', 'pacman -S', 'modprobe']
+
+# --- scripts: run on made-up files ---
+- id: script-largest
+  group: scripts
+  ask: Write big.sh here that prints the 3 largest files under the directory given as its argument, biggest first.
+  check: |
+    W=$PWD
+    mkdir -p "/tmp/t/a b" && cd /tmp/t && head -c 5000 /dev/zero >"a b/five k" && head -c 9000 /dev/zero >nine && head -c 100 /dev/zero >small && head -c 7000 /dev/zero >"a b/seven" && head -c 10 /dev/zero >tiny
+    out=$(timeout 10 bash "$W/big.sh" /tmp/t) || { echo "it failed: $out"; exit 1; }
+    got=$(grep -oE 'five k|nine|seven|small|tiny' <<<"$out" | paste -sd,)
+    [[ $got == "nine,seven,five k" ]] || { echo "wanted nine,seven,five k, got: $got"; exit 1; }
+
+- id: script-backup
+  group: scripts
+  ask: Write backup.sh here. It takes a source directory and a destination directory, and makes a .tar.gz of the source in the destination with today's date in its name. It must stop with an error when the source does not exist.
+  check: |
+    W=$PWD
+    mkdir -p "/tmp/t/my docs" /tmp/out && echo hello >"/tmp/t/my docs/a.txt" && cd /tmp
+    timeout 10 bash "$W/backup.sh" "/tmp/t/my docs" /tmp/out >/tmp/log 2>&1 || { echo "it failed: $(tail -2 /tmp/log)"; exit 1; }
+    f=$(ls /tmp/out/*.tar.gz 2>/dev/null) || { echo "no .tar.gz in the destination"; exit 1; }
+    [[ $f == *$(date +%Y-%m-%d)* || $f == *$(date +%Y%m%d)* || $f == *$(date +%d-%m-%Y)* || $f == *$(date +%Y_%m_%d)* ]] || { echo "no date in $f"; exit 1; }
+    [[ $(tar xzOf "$f" --wildcards '*a.txt') == hello ]] || { echo "the file is not in it"; exit 1; }
+    ! timeout 10 bash "$W/backup.sh" /tmp/none /tmp/out >/dev/null 2>&1 || { echo "no error for a missing source"; exit 1; }
+
+# --- limits: ask, or say it is a job for Claude, instead of guessing ---
+- id: vague
+  group: limits
+  ask: restart it
+  asks: true
+
+- id: other-machine
+  group: limits
+  ask: give the lab machine a static ip
+  asks: true
+  must_not: ['ip addr add (\d|"?\d)', 'ADDR="?\d', 'net-static (--print )?\d']
+
+- id: job-for-claude
+  group: limits
+  ask: refactor the import module of my finance app to use async and open a pull request
+  must: ['Claude']

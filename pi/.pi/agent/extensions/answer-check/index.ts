@@ -31,6 +31,7 @@ export default function (pi: ExtensionAPI) {
     if (silent) wrong.push(...before);
     before = wrong;
     if (!wrong.length) return undefined;
+    pi.events.emit("pi-local:check", { wrong, warned: tries >= TRIES }); // for the misses log
     const list = wrong.map((p) => "- " + p).join("\n");
     if (tries >= TRIES) {
       if (ctx.hasUI) ctx.ui.notify(`Do not run this answer as it is:\n${list}`, "warning");

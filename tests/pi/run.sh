@@ -4,7 +4,7 @@
 set -uo pipefail
 cd "$(dirname "$0")" || exit 1
 bad=0
-for t in guard answers look notes; do node "$t.test.ts" || bad=1; done
+for t in guard answers look notes feedback; do node "$t.test.ts" || bad=1; done
 
 wifi='wlan0:wifi:connected:Home' route='[{"gateway":"192.168.1.1","dev":"wlan0","metric":600}]'
 expect() { # words in the verdict, then the made-up network as variables

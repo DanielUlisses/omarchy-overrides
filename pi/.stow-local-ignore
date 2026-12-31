@@ -1,0 +1,5 @@
+# Not linked into the home folder. This list replaces stow's own, so README is here too.
+^/README.*
+^/feedback
+\.git.*
+.+~

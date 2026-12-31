@@ -2,13 +2,12 @@
 # UNFINISHED, see pi/README.md. The offline assistant (pi on a local Ollama model) as a drop-down on SUPER+P: a
 # terminal parked on special:pi, floating across the top of the screen. First press
 # starts it, later presses show and hide it; quitting pi drops to a shell so the window
-# survives. Same shape as bin/omarchy-secretary, whose header explains fit(). Its model,
-# instructions, skills and guard are in pi/.pi/agent. Placement rule:
+# survives. Same shape as bin/omarchy-secretary, whose header explains fit(). Its model
+# and options are in bin/pi-local, its instructions, skills and guard in pi/.pi/agent. Placement rule:
 # overrides/omarchy-overrides.lua.
 set -u
-WORK="$HOME/scratch/pi" # where its scripts land; it may write here without asking
-MODEL="ollama/qwen3.5-text:4b"
-AGENT="$HOME/.pi/agent"
+WORK="$HOME/scratch/pi" # as in bin/pi-local
+HERE=$(dirname "$(readlink -f "$0")")
 
 addr() { hyprctl clients -j | jq -r 'first(.[] | select(.class == "pi-local") | .address) // empty'; }
 
@@ -43,12 +42,8 @@ focus() {
 a=$(addr)
 if [ -z "$a" ]; then
   mkdir -p "$WORK"
-  # Our own skills, Omarchy's main one and the four file tools: the rest of Omarchy's
-  # skills and web tools fill the context, and a small model picks worse from a long list.
-  run="pi --model '$MODEL' --thinking off --no-mcp --tools read,bash,edit,write,ask --no-skills"
-  for s in devboxes meetings secretary scripts omarchy; do run+=" --skill '$AGENT/skills/$s'"; done
   setsid uwsm-app -- xdg-terminal-exec --app-id=pi-local --dir="$WORK" \
-    -e bash -ic "cd '$WORK' && $run; exec bash" >/dev/null 2>&1 &
+    -e bash -ic "'$HERE/pi-local'; exec bash" >/dev/null 2>&1 &
   for _ in $(seq 50); do a=$(addr); [ -n "$a" ] && break; sleep 0.1; done
   # Already showing special:pi: the new window maps into it, nothing to toggle.
   if shown; then

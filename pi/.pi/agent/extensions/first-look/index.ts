@@ -61,6 +61,8 @@ export default function (pi: ExtensionAPI) {
     if (hints.length) parts.push("How it is on this laptop:\n" + hints.map((h) => "- " + h).join("\n"));
     const near = hints.length || address ? [] : commandsFor(event.prompt, commands);
     if (near.length) parts.push("Omarchy commands that may fit (all real; use one only if it does what was asked):\n" + near.map((c) => `- ${c.route}${c.args ? " " + c.args.slice(0, 80) : ""}: ${c.summary}`).join("\n"));
+    const route = { checks: checks.map((c) => c.join(" ")), hints: hints.length, commands: near.map((c) => c.route), wiki: wiki ? words : [], already: here ? words : [], address, remembered: known.length };
+    pi.events.emit("pi-local:route", { prompt: event.prompt, route: Object.fromEntries(Object.entries(route).filter(([, v]) => (Array.isArray(v) ? v.length : v))) });
     if (!parts.length) return undefined;
     return { message: { customType: "first-look", content: parts.join("\n\n"), display: false } };
   });

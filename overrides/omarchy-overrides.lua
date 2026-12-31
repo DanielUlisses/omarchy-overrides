@@ -195,6 +195,24 @@ webapp(
 	"Profile 1"
 )
 
+-- Claude: the local app on SUPER+C, the one on the Pythian devbox on SUPER+SHIFT+C.
+-- SUPER+C was Omarchy's universal copy; cmd+C (ALT+C, "Mac-style app keys" below) already
+-- copies everywhere. SUPER+SHIFT+C was Omarchy's HEY calendar (regions/global.lua).
+-- The local app is com.anthropic.Claude. The devbox one is an xpra window: class "Xpra"
+-- (xpra hardcodes it), title "<chat> — Claude on <hostname>". So neither key can catch the other's
+-- window, and bin/omarchy-devbox-desktop focuses by that title (see its header).
+hl.unbind("SUPER + C")
+hl.unbind("SUPER + SHIFT + C")
+o.bind("SUPER + C", "Claude", { focus = "com.anthropic.Claude", launch = "claude-desktop" })
+o.bind(
+	"SUPER + SHIFT + C",
+	"Claude (Pythian)",
+	"uwsm-app -- /home/daniel/repos/daniel/omarchy-overrides/bin/omarchy-devbox-desktop pythian"
+)
+-- Third option: claude.ai as a web app in the Pythian Chrome profile (Profile 1). Its
+-- window is chrome-claude.ai__-Profile_1, so it can't catch either app above.
+webapp("SUPER + SHIFT + ALT + C", "Claude (Pythian web)", "https://claude.ai/", "Profile 1")
+
 -- Dynamic Island assistant (bin: the plugin's island-ctl). Bound here rather than with
 -- `island-ctl keybinds --install`, which writes an untracked block into bindings.lua.
 -- Agent home sits on SUPER+ALT+H since SUPER+SHIFT became the window layer.

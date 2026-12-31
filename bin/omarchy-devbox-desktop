@@ -1,0 +1,231 @@
+#!/usr/bin/env bash
+#
+# Open a devbox's Claude Desktop from the app menu, without a terminal.
+#
+#   omarchy-devbox-desktop pythian              # open, or focus it if it is already open
+#   omarchy-devbox-desktop pythian disconnect   # end this machine's viewer only
+#
+# The app itself runs on the box and is streamed by devboxes' bin/devbox-desktop
+# (ssh raise, then `xpra attach`). This only decides what to do on a click:
+#   window open                 -> focus it
+#   viewer running, no window   -> ssh <box> devbox-claude-desktop raise (closing the app's
+#                                  window only hides it; a second viewer would take the
+#                                  session over from the first, so never start one)
+#   no viewer                   -> start bin/devbox-desktop detached, log to
+#                                  ~/.local/state/omarchy-devbox-desktop/<client>.log
+# Any failure (box offline, SSH wants a login, bad client) becomes a notification with the
+# last line of what went wrong.
+#
+# Ending the viewer never stops the app or its sessions on the box. Never use the app's
+# Quit: that one does end them. For the same reason the viewer runs with --tray=no
+# --system-tray=no: no xpra tray menu (it has "Shutdown server") and no forwarded tray of
+# the box's Claude (it has Quit).
+#
+# The window: xpra hardcodes its program name, so on Wayland every xpra window has
+# class "Xpra". The box titles the app's window "Claude on <hostname>", and like the local
+# app it puts the open chat in front: "Date command loop — Claude on <hostname>". So the
+# match is class Xpra + title ENDING in "Claude on <hostname>". For its first moment the
+# window is "Xpra Client v6.4.4", until the box's title arrives.
+#
+# Needs the devboxes and devbox-clients checkouts side by side (devbox-config finds the
+# client file in ../devbox-clients). DEVBOXES_DIR overrides where devboxes is.
+# Per-client extra xpra options go in ~/.config/omarchy-devbox-desktop/<client>.args, one
+# per line (e.g. --desktop-scaling=1.25).
+
+set -uo pipefail
+
+DEVBOXES_DIR="${DEVBOXES_DIR:-$HOME/repos/daniel/devboxes}"
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy-devbox-desktop"
+ARGS_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy-devbox-desktop"
+START_TIMEOUT=60 # seconds to wait for the window after starting a viewer
+RAISE_TIMEOUT=20 # seconds for the ssh raise when a viewer is already running
+
+client="${1:-}"
+action="${2:-open}"
+case "$client" in
+"" | -*)
+	echo "Usage: omarchy-devbox-desktop <client> [open|disconnect]" >&2
+	exit 1
+	;;
+esac
+label="Claude (${client^})"
+
+mkdir -p "$STATE_DIR"
+log="$STATE_DIR/$client.log"
+pidfile="$STATE_DIR/$client.pid"
+
+fail() {
+	# $1: the line to show. Also kept in the log so the history is in one place.
+	local msg="${1:-unknown error}"
+	printf '%s omarchy-devbox-desktop: %s\n' "$(date '+%F %T')" "$msg" >>"$log"
+	command -v notify-send >/dev/null &&
+		notify-send -u critical -a "$label" "$label couldn't open" "$msg"
+	exit 1
+}
+
+last_error_line() {
+	# Last meaningful line of a log: skip blanks, xpra's timestamps-only noise and
+	# Python warnings, prefer anything that reads like an error.
+	local file="$1" line
+	line=$(grep -v -e '^[[:space:]]*$' -e 'ResourceWarning' -e 'tracemalloc' -e 'appindicator' "$file" |
+		grep -i -E 'error|fail|denied|refused|timed out|could not|couldn.t|no such|not running|unreachable|resolve|authenticate|visit|permission|doesn.t|isn.t' |
+		grep -v -e '(above)$' | tail -n1)
+	# devbox-desktop's own "... (above)" only points at the line before it (ssh's reason).
+	[[ -n $line ]] || line=$(grep -v -e '^[[:space:]]*$' "$file" | tail -n1)
+	# Drop xpra's "2026-12-24 13:57:21,198 " prefix.
+	sed -E 's/^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9:,]+ +//' <<<"$line"
+}
+
+[[ -x $DEVBOXES_DIR/bin/devbox-desktop ]] ||
+	fail "No devboxes checkout at $DEVBOXES_DIR (set DEVBOXES_DIR)"
+
+# The box's hostname, from its client file: the window title and the viewer's command line
+# both carry it. devbox-config prints why it failed on stderr; its last line is the reason.
+if ! config=$("$DEVBOXES_DIR/bin/devbox-config" --json "$client" 2>"$STATE_DIR/$client.config.err"); then
+	fail "$(last_error_line "$STATE_DIR/$client.config.err")"
+fi
+rm -f "$STATE_DIR/$client.config.err"
+host=$(jq -r '.hostname // empty' <<<"$config")
+[[ -n $host ]] || fail "$client's client file has no hostname"
+title="Claude on $host"
+
+window_address() {
+	hyprctl clients -j 2>/dev/null |
+		jq -r --arg t "$title" '[.[] | select(.class == "Xpra" and (.title | endswith($t)))][0].address // empty'
+}
+
+focus_window() {
+	hyprctl dispatch "hl.dsp.focus({ window = \"address:$1\" })" >/dev/null 2>&1 ||
+		hyprctl dispatch focuswindow "address:$1" >/dev/null
+}
+
+# Viewers of this box: our own (pid file, also while it is still in its ssh raise) and any
+# `xpra attach ssh://<user>@<host>/...` started some other way, e.g. from a terminal.
+viewer_pids() {
+	local pid
+	if [[ -f $pidfile ]] && pid=$(<"$pidfile") && kill -0 "$pid" 2>/dev/null &&
+		grep -qa -e devbox-desktop -e xpra "/proc/$pid/cmdline" 2>/dev/null; then
+		echo "$pid"
+	fi
+	pgrep -f "xpra attach ssh://[^ ]*@${host//./\\.}/" || true
+}
+
+viewer_target() {
+	# user@host the running viewer is attached to, so raise uses exactly the same login.
+	local pid
+	for pid in $(viewer_pids); do
+		tr '\0' '\n' <"/proc/$pid/cmdline" 2>/dev/null | sed -nE 's|^ssh://([^/]+)/.*|\1|p' | head -n1
+	done | head -n1
+}
+
+wait_for_window() {
+	# $1 timeout in seconds, $2 pid that must stay alive (optional). Prints the address.
+	local deadline=$((SECONDS + $1)) addr
+	while ((SECONDS < deadline)); do
+		addr=$(window_address)
+		[[ -n $addr ]] && { echo "$addr"; return 0; }
+		[[ -n ${2:-} ]] && ! kill -0 "$2" 2>/dev/null && return 2
+		sleep 0.5
+	done
+	return 1
+}
+
+disconnect() {
+	local pids pid
+	pids=$(viewer_pids | sort -u)
+	if [[ -z $pids ]]; then
+		notify-send -a "$label" "$label" "Not connected." 2>/dev/null
+		exit 0
+	fi
+	# SIGINT is xpra's Ctrl-C: it detaches and leaves the app running on the box.
+	# shellcheck disable=SC2086 # one pid per word
+	kill -INT $pids 2>/dev/null
+	for _ in $(seq 20); do
+		pids=$(for pid in $pids; do kill -0 "$pid" 2>/dev/null && echo "$pid"; done)
+		[[ -z $pids ]] && break
+		sleep 0.25
+	done
+	# shellcheck disable=SC2086
+	[[ -n $pids ]] && kill -TERM $pids 2>/dev/null
+	rm -f "$pidfile"
+	printf '%s omarchy-devbox-desktop: disconnected\n' "$(date '+%F %T')" >>"$log"
+	notify-send -a "$label" "$label" "Disconnected. The app keeps running on $host." 2>/dev/null
+	exit 0
+}
+
+open() {
+	local addr pid target out rc
+
+	addr=$(window_address)
+	if [[ -n $addr ]]; then
+		focus_window "$addr"
+		exit 0
+	fi
+
+	# One decision at a time: a double click must not start two viewers.
+	exec 9>"$STATE_DIR/$client.lock"
+	flock -w 5 9 || exit 0
+
+	pid=$(viewer_pids | head -n1)
+	if [[ -n $pid ]]; then
+		# Still starting (in devbox-desktop's own raise, before xpra): it will show the
+		# window itself.
+		if ! grep -qa 'xpra' "/proc/$pid/cmdline" 2>/dev/null; then
+			addr=$(wait_for_window "$START_TIMEOUT" "$pid") && focus_window "$addr"
+			exit 0
+		fi
+		target=$(viewer_target)
+		[[ -n $target ]] || target="daniel@$host"
+		out=$(timeout "$RAISE_TIMEOUT" ssh -a "$target" devbox-claude-desktop raise 2>&1 </dev/null)
+		rc=$?
+		printf '%s omarchy-devbox-desktop: raise -> %s %s\n' "$(date '+%F %T')" "$rc" "$out" >>"$log"
+		if ((rc != 0)); then
+			((rc == 124)) && out="${out:+$out
+}ssh $target timed out after ${RAISE_TIMEOUT}s"
+			printf '%s\n' "$out" >"$STATE_DIR/$client.raise.err"
+			fail "$(last_error_line "$STATE_DIR/$client.raise.err")"
+		fi
+		addr=$(wait_for_window 10) && focus_window "$addr"
+		exit 0
+	fi
+
+	local -a extra=(--tray=no --system-tray=no)
+	if [[ -f $ARGS_DIR/$client.args ]]; then
+		while IFS= read -r line; do
+			[[ -n $line && $line != \#* ]] && extra+=("$line")
+		done <"$ARGS_DIR/$client.args"
+	fi
+
+	{
+		printf '\n===== %s open %s (%s)\n' "$(date '+%F %T')" "$client" "${extra[*]}"
+	} >>"$log"
+	# setsid: off this launcher's session, so it survives the menu or keybinding that ran
+	# it. devbox-desktop execs xpra, so this pid stays the viewer's pid.
+	setsid "$DEVBOXES_DIR/bin/devbox-desktop" "$client" "${extra[@]}" >>"$log" 2>&1 </dev/null &
+	pid=$!
+	echo "$pid" >"$pidfile"
+	flock -u 9
+
+	addr=$(wait_for_window "$START_TIMEOUT" "$pid")
+	case $? in
+	0) focus_window "$addr" ;;
+	2)
+		rm -f "$pidfile"
+		fail "$(last_error_line <(sed -n '/^===== /h; /^===== /!H; ${x;p}' "$log"))"
+		;;
+	*)
+		# Still running but no window yet: usually SSH waiting for a login (Tailscale
+		# check mode prints a URL). Leave it running; it shows the window once done.
+		fail "No window after ${START_TIMEOUT}s, still trying: $(last_error_line <(sed -n '/^===== /h; /^===== /!H; ${x;p}' "$log"))"
+		;;
+	esac
+}
+
+case "$action" in
+open) open ;;
+disconnect) disconnect ;;
+*)
+	echo "Unknown action: $action (open|disconnect)" >&2
+	exit 1
+	;;
+esac

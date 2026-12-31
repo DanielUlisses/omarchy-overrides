@@ -34,3 +34,13 @@ export function fill(message: string, dir = DIR): Filled | undefined {
 /** A change to the text just written ("shorter", "in Portuguese"), not a new question. */
 export const revises = (prompt: string) => prompt.length < 200 && !/\b(theme|laptop|network|wi-?fi|service|sound)\b/i.test(prompt)
   && /^\s*(please |now |ok,? |can you |could you )*(make (it|this|that|them)|write (it|this)|say|shorten|shorter|longer|simpler|more |less |in (english|portuguese|spanish|\w+ words)|add |remove |leave out|drop |translate|rewrite|rephrase|without )/i.test(prompt);
+
+const DOING = "fix|edit|change|update|replace|rename|move|copy|delete|remove|run|execute|install|open|play|convert|compress|extract|unzip|resize|chmod|write|add|append|sort|save|set|use|make|create";
+/** He wants something done with a file ("rename @x"), not something from it. */
+export const changes = (prompt: string) => new RegExp(`^\\s*(please |now |ok,? |can you |could you |i (want|need) (you )?to )*(${DOING})\\b|\\b(and|then|to) (${DOING})\\b`, "i").test(prompt)
+  && !/^\s*(what|which|who|when|where|why|how (much|many|long)|does|is|are|summarize|explain|translate|list|compare)\b/i.test(prompt);
+
+/** After a file: a question is still about the file, unless it is plainly about this laptop.
+ *  `known` is whether the checks or a feature know its words ("wifi", "sound"). */
+export const aboutFile = (prompt: string, known: boolean) => prompt.length < 300
+  && !(known && /\b(my|me|laptop|computer|machine|here|now|today|working|works?|slow|down|broken|on|off)\b/i.test(prompt)) && !/\b(my|this|the) (laptop|computer|machine)\b/i.test(prompt);

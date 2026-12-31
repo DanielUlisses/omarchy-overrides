@@ -113,6 +113,17 @@ answer with code, `extensions/copy` shows a row for each block: `[ copy ]`, and 
 first block and then the next, `/code 2` copies the second. pi's own: `ctrl+x` copies the whole
 answer, and selecting text copies it.
 
+## Files
+
+`@` in the prompt finds files and folders by any part of the name, in the home folder's own
+folders and `repos` (`WHERE` in `extensions/files/files.ts`); `@bank/2026` looks for both words, and
+`@~/Doc` or `@/etc/` walks through folders. What it names is read before the model starts: text,
+PDF, Word, Excel, slides and OpenDocument; a folder gives its list. Pictures and scans are not read.
+`/summarize @report.pdf` works too. A file too long for the model is cut to its start and the
+parts that share words with the question, and a notice says how much of it was read. For "rename
+@x" or "fix @x" the model gets the path and its tools instead. A file that may hold a password or a
+key is only read after a yes. All of it stays on this laptop.
+
 ## Feedback
 
 `pi/feedback/feedback.jsonl` (notes) and `misses.jsonl` (found by code) are what the harness is

@@ -5,7 +5,7 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 import { truncateToWidth } from "@earendil-works/pi-tui";
 
 const NOT = /^(code|llama)$/; // code has its own buttons after an answer; llama is not used here
-const KEYS = ["alt+c copies a code block, ctrl+x the whole answer, selecting text copies it too", "! before a command runs it yourself, shift+enter starts a new line"];
+const KEYS = ["@ finds a file or folder and lets the model read it: what does @contract say about notice?", "alt+c copies a code block, ctrl+x the whole answer, selecting text copies it too", "! before a command runs it yourself, shift+enter starts a new line"];
 
 export default function (pi: ExtensionAPI) {
   pi.on("session_start", async (_event, ctx: ExtensionContext) => {

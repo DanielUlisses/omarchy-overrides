@@ -27,6 +27,7 @@ export default function (pi: ExtensionAPI) {
       const options = [...new Set(params.options.map((o) => o.trim()).filter(Boolean))].slice(0, 4);
       let answer = options.length ? await ctx.ui.select(params.question, [...options, OTHER]) : OTHER;
       if (answer === OTHER) answer = await ctx.ui.input(params.question);
+      if (!answer?.trim()) pi.events.emit("pi-local:unanswered", {}); // it would ask again, in other words
       return say(answer?.trim() ? `Daniel answered: ${answer.trim()}` : "Daniel gave no answer. Stop here and say what you need to know.");
     },
   });

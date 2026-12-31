@@ -11,9 +11,12 @@ const TRIES = 2;
 
 export default function (pi: ExtensionAPI) {
   let tries = 0, changed = false;
+  let paste = "", must = "", never = ""; // what the answer must hold or never may, from a recipe or a feature
+  pi.events.on("pi-local:route", (data) => { ({ paste = "", must = "", never = "" } = data as { paste?: string; must?: string; never?: string }); });
   let before: string[] = []; // what was wrong with the answer it was asked to correct
   pi.on("input", async () => { tries = 0; changed = false; before = []; return undefined; });
   pi.on("tool_result", async (event) => {
+    if (event.toolName === "omarchy" || event.toolName === "recipe") { if ((event.details as { changed?: boolean } | undefined)?.changed) changed = true; return undefined; }
     if (!event.isError && (event.toolName !== "bash" ? !["read", "ask"].includes(event.toolName) : bashReason(String((event.input as { command?: string }).command ?? "")))) changed = true;
     return undefined;
   });
@@ -24,13 +27,18 @@ export default function (pi: ExtensionAPI) {
     if (message?.role !== "assistant" || message.stopReason === "aborted" || message.stopReason === "error") return undefined;
     const answer = message.content.map((c) => (c.type === "text" ? c.text : "")).join("\n");
     const wrong = problems(answer);
+    const lost = paste.split("\n").some((l) => l.trim() && !l.startsWith("#") && !answer.includes(l.trim()));
+    if (lost) wrong.push(`the commands are missing or changed. They are exactly:\n\`\`\`bash\n${paste}\n\`\`\``);
+    if (must && !changed && !answer.includes(must)) wrong.push(`it leaves out the fix for this laptop: \`${must}\``);
+    if (never && answer.includes(never)) wrong.push(`\`${never}\` is wrong here, it does the opposite. Look at the facts you were given again`);
     const claim = changed ? "" : falseClaim(answer);
     if (claim) wrong.push(claim);
-    // Asked to correct, it sometimes looks things up and then says nothing.
-    const silent = !answer.trim() && before.length > 0;
-    if (silent) wrong.push(...before);
+    // It sometimes looks things up, or is asked to correct, and then says nothing.
+    const silent = !answer.trim();
+    if (silent) wrong.push(...(before.length ? before : ["there was no answer at all"]));
     before = wrong;
     if (!wrong.length) return undefined;
+    pi.events.emit("pi-local:check", { wrong, warned: tries >= TRIES }); // for the misses log
     const list = wrong.map((p) => "- " + p).join("\n");
     if (tries >= TRIES) {
       if (ctx.hasUI) ctx.ui.notify(`Do not run this answer as it is:\n${list}`, "warning");
@@ -43,7 +51,7 @@ export default function (pi: ExtensionAPI) {
       entries: [...event.entries, {
         type: "custom_message" as const,
         customType: "answer-check",
-        content: silent ? `You wrote no answer. Write the whole corrected answer now, with no more commands. It had these mistakes:\n${list}` : `Your answer was checked on this laptop and has mistakes:\n${list}\n\nLook up what is right with a read-only command (\`omarchy <group> --help\`, \`command -v\`, \`<command> --help\`). Then write the whole answer again, corrected, without mentioning this check.`,
+        content: silent ? `You wrote no answer. Write the whole answer now, from what you were given and found, with no more tools. What was wrong before:\n${list}` : `Your answer was checked on this laptop and has mistakes:\n${list}\n\nLeave out what does not exist, or look up the right one with one command that only reads. Then write the whole answer again, corrected and short, starting from the facts you were given, without mentioning this check.`,
         display: false,
       }],
       continue: true,

@@ -1,1 +1,5 @@
 gh/.config/gh/hosts.yml
+
+# The offline assistant's own record of questions and answers, and raw test runs: private.
+pi/feedback/
+tests/pi/runs/

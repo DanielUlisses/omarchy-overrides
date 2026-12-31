@@ -52,8 +52,9 @@ const UNSAFE_FLAGS: Record<string, RegExp> = {
 // Secrets: asked about even to read.
 const SECRET = /(\.ssh\b|\.gnupg\b|\.aws\b|\.azure\b|\.kube\b|credentials|\.env\b|secret(?!ary)|token|password|\.netrc|\.pgpass|id_(rsa|ed25519)|\.pem\b|\.key\b|1password|keyrings|\/proc\/\S*\/environ)/i;
 
-/** Why a shell command needs a yes, or "" when it only reads. */
-export function bashReason(command: string): string {
+/** Why a shell command needs a yes, or "" when it only reads. `more`: a pattern of whole
+ *  commands that only read too, from the feature in use. */
+export function bashReason(command: string, more = ""): string {
   const cmd = command.trim();
   if (/\bsudo\b|\bpkexec\b|\bdoas\b/.test(cmd)) return "runs as root";
   if (/^grep '\^Host dev-' ~\/\.ssh\/config$/.test(cmd)) return "";
@@ -62,12 +63,14 @@ export function bashReason(command: string): string {
   const plain = cmd.replace(/\s*(2|&|1)?>\s*\/dev\/null/g, "").replace(/\s*2>&1/g, "");
   if (/[<>]/.test(plain)) return "writes to a file or reads through a redirection";
   if (/`|\$\(/.test(plain)) return "runs a command inside another";
-  for (const piece of plain.split(/\|\||&&|[|;&\n]/)) {
+  // A | or ; inside quotes joins nothing. Left alone where quoting is hard to be sure of.
+  const flat = /#|\$['"]/.test(plain) ? plain : plain.replace(/\\.|'[^']*'|"(?:[^"\\]|\\.)*"/gs, (q) => q.replace(/[|;&\n]/g, " "));
+  for (const piece of flat.split(/\|\||&&|[|;&\n]/)) {
     const call = piece.trim().replace(/\s+/g, " ");
     if (!call) continue;
     const name = call.split(" ")[0];
-    if (UNSAFE_FLAGS[name]?.test(" " + call)) return `${name} can change things with these options`;
-    if (READ_ONLY.has(name) || READ_ONLY_CALLS.some((r) => r.test(call))) continue;
+    if (UNSAFE_FLAGS[name]?.test(" " + call.replace(/["'\\]/g, ""))) return `${name} can change things with these options`;
+    if (READ_ONLY.has(name) || READ_ONLY_CALLS.some((r) => r.test(call)) || (more && new RegExp(`^(${more})$`).test(call))) continue;
     return `runs ${name}`;
   }
   return "";

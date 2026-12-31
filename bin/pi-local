@@ -1,0 +1,23 @@
+#!/bin/bash
+# The offline assistant's pi, with its flags in this one place: bin/omarchy-pi opens it in
+# the drop-down, tests/pi/ask.py and other programs drive it without a screen.
+#
+#   pi-local        in this terminal
+#   pi-local rpc    JSON lines on stdin and stdout, one object a line, split on \n only.
+#                   Send {"type":"prompt","message":"..."}, read until "agent_settled".
+#                   local-guard and ask arrive as "extension_ui_request" and wait for an
+#                   "extension_ui_response" with the same id. Protocol:
+#                   /usr/lib/pi-coding-agent/docs/rpc.md
+#
+# More pi options go after it: pi-local rpc --no-session
+set -u
+WORK="${PI_LOCAL_WORK:-$HOME/scratch/pi}" # where its scripts land; it may write here without asking
+MODEL="${PI_LOCAL_MODEL:-ollama/qwen3.5-text:4b}"
+
+# No skills: a small model forgets to read them, so first-look picks a feature instead, and
+# the tools that fit the question out of these.
+flags=(--model "$MODEL" --thinking off --no-mcp --tools "read,bash,edit,write,ask,omarchy,recipe" --no-skills)
+if [[ ${1-} == rpc ]]; then shift; flags+=(--mode rpc); fi
+
+mkdir -p "$WORK" && cd "$WORK" || exit 1
+exec pi "${flags[@]}" "$@"

@@ -1,0 +1,8 @@
+{
+  "name": "net-static",
+  "what": "a fixed address on this laptop's network cable, gone after a reboot",
+  "slot": "address",
+  "lasts": "reboot",
+  "command": ["net-static"],
+  "undo": "net-static --undo"
+}

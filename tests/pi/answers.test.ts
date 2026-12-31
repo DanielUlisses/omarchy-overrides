@@ -5,6 +5,7 @@ const bad=["systemctl restart llama-server","kill -9 99999999","sudo systemctl r
 let n=0; for(const c of good){const p=problems(b(c)); if(p.length){n++;console.log("FALSE ALARM",JSON.stringify(c),p)}}
 for(const c of bad){const p=problems(b(c)); if(!p.length){n++;console.log("MISSED",JSON.stringify(c))}}
 if(problems("Use `omarchy restart bar`.").length!==1){n++;console.log("inline missed")}
-if(problems("Use `omarchy restart shell`.\n"+b('o.bind("X")',"lua")).length){n++;console.log("inline/lua false")}
+if(problems("Use `omarchy restart shell`.\n"+b('o.bind("X, Y", "Name", run .. " x")',"lua")).length){n++;console.log("inline/lua false")}
 if(!problems("```bash\nfrobnicate").length){n++;console.log("unclosed missed")}
+if(problems("Add `o.bind(\"SUPER + F8\", \"btop, x\")`").length!==1){n++;console.log("short binding missed")}
 console.log(n?n+" wrong":"answer check ok: "+good.length+" good, "+bad.length+" bad"); process.exit(n?1:0);

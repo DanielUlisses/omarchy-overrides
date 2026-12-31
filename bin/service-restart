@@ -1,0 +1,15 @@
+#!/bin/bash
+# Restarts one systemd service, finding out by itself if it is Daniel's own or the system's.
+#
+#   service-restart [--print] <name>      --print only shows the command, to paste
+set -euo pipefail
+print=false; [[ ${1-} == --print ]] && { print=true; shift; }
+name=${1-}
+[[ $name =~ ^[A-Za-z0-9][A-Za-z0-9@._-]*$ ]] || { sed -n '4s/^# *//p' "$0" >&2; exit 2; }
+if systemctl --user cat -- "$name" >/dev/null 2>&1 && ! systemctl is-active -q -- "$name"; then cmd=(systemctl --user restart "$name")
+elif systemctl cat -- "$name" >/dev/null 2>&1; then cmd=(sudo systemctl restart "$name")
+else echo "There is no service called $name" >&2; exit 1; fi
+if $print; then echo "${cmd[*]}"; exit 0; fi
+"${cmd[@]}"
+scope=(); [[ ${cmd[1]} == --user ]] && scope=(--user)
+systemctl "${scope[@]}" --no-pager -n 0 status "$name" | head -3
